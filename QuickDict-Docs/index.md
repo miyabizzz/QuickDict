@@ -42,7 +42,7 @@ features:
     link: /privacy#history
     linkText: 管理隐私
   - title: 组件管理与更新
-    details: 按需安装组件，或把已安装的引擎和语音包带到不能联网的电脑上。
+    details: 按用途选择翻译、识别和朗读组件，查看更新说明并安装新版。
     link: /guide/update
-    linkText: 迁移组件
+    linkText: 选择组件
 ---
