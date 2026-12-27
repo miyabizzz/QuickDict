@@ -18,7 +18,7 @@ features:
     link: /guide/favorites
     linkText: 复习收藏
   - title: 长文阅读
-    details: 双语对照时点英文单词查看释义。临时切换窗口后，60 秒内可以接着读。
+    details: 双语对照时点英文单词查看释义。临时切换窗口后，短时间内可以接着读。
     link: /guide/offline#reading
     linkText: 阅读与点查
   - title: 截图识别

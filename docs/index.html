@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./quickdict.svg" type="image/svg+xml">
 <title>QuickDict · Windows 离线查词与翻译</title>
-<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置约 77 万条词目，支持中文反查、英文朗读、离线翻译和可选 在线翻译。">
+<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置离线词库，支持中文反查、英文朗读、离线翻译和可选在线翻译。">
 <style>
 :root{color-scheme:light dark}
 *{box-sizing:border-box}
@@ -106,7 +106,7 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <h1>随手查词，<br><em>不用切换窗口。</em></h1>
 <p class="lead">选中英文，按 <kbd>Alt</kbd> + <kbd>P</kbd> 再回车，就能在原文旁看释义。点一下悬浮按钮，触屏也能查。</p>
 <div class="actions"><a class="download" href="https://github.com/miyabizzz/QuickDict/releases/latest"><svg viewBox="0 0 20 20" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg><span id="download-label">查看最新发布 ↗</span></a><a href="https://github.com/miyabizzz/QuickDict/releases">版本记录 ↗</a></div>
-<small>Windows 10 / 11 x64　·　便携 ZIP<span id="size"></span></small>
+<small><span data-spec="windows">Windows</span>　·　便携 ZIP<span id="size"></span></small>
 </div>
 <div class="scene" aria-label="功能示例">
 <canvas width="1260" height="980" aria-hidden="true"></canvas>
@@ -117,7 +117,7 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 </div>
 </section><section id="features" aria-label="主要功能">
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
-<h2>约 77 万词条，离线可查</h2><p>内置 ECDICT 词库。拼错字母有纠错提示，想不起英文时，也能输入中文反查。</p></article>
+<h2><span data-spec="dictionary">丰富</span>词条，离线可查</h2><p>内置 ECDICT 词库。拼错字母有纠错提示，想不起英文时，也能输入中文反查。</p></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13M8 2v3m4 0Q11 14 3 17M5 9q2 4 6 6m1 7 5-13 5 13m-8-4h6"/></svg>
 <h2>中英互译，离线或在线</h2><p>安装离线组件后，断网也能翻译整句。配置在线翻译后，按回车就能切换译文。</p></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
@@ -125,10 +125,10 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 </section>
 <section class="reading" aria-label="收藏与阅读">
 <div><h2>查过的词，随时回来复习</h2><p>点星标收藏生词，用英文或中文释义找回来。听发音、读双语例句，再顺着近义词和反义词继续查。</p><a href="./docs/guide/favorites.html">使用单词收藏夹 →</a></div>
-<div><h2>读长文时，遇到生词直接点</h2><p>对照原文和译文，点英文单词就能查看释义并收藏。临时切到其他窗口，60 秒内回来还能接着读。</p><a href="./docs/guide/offline.html#reading">了解双语对照 →</a></div>
+<div><h2>读长文时，遇到生词直接点</h2><p>对照原文和译文，点英文单词就能查看释义并收藏。临时切到其他窗口，<span data-spec="resume">短时间</span>内回来还能接着读。</p><a href="./docs/guide/offline.html#reading">了解双语对照 →</a></div>
 </section>
 <section id="start"><h2>快速上手</h2>
-<details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
+<details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 <span data-spec="windows">Windows</span> 和 <span data-spec="framework">.NET Framework</span>。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
 <details><summary>如何在阅读时查词？</summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。</p></details>
 <details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「翻译 → 离线翻译引擎」安装并选择 OPUS-MT 或 Hy 1.5，将默认翻译模式设为「离线」。之后输入句子，按 Ctrl + Enter 直接翻译。在线翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
 </section>
@@ -187,6 +187,12 @@ for(const [x,y,s] of [[92,90,1],[131,67,.72],[160,82,.54]]){
 </script>
 <script type="module">
 import { latestRelease } from './docs/release.js'
+fetch('./docs/product.json', {cache:'no-cache'}).then(r => r.json()).then(data => {
+  for (const el of document.querySelectorAll('[data-spec]')) {
+    const value = data[el.dataset.spec]
+    if (typeof value === 'string' && value) el.textContent = value
+  }
+}).catch(() => {})
 latestRelease().then(({version, size, url}) => {
   if (version) document.querySelector('#version').textContent = ' ' + version
   if (!size) return

@@ -6,14 +6,14 @@ download: true
 QuickDict 基础包内置 ECDICT 词库，解压后就能离线查词。整句离线翻译需要另装组件。
 
 ::: info 版本说明
-下方下载链接始终指向 GitHub 最新正式版。截图识别和 Hy 1.5 需要 1.8.0 或更高版本。不同版本可用的功能可能不同，请在「托盘 → 设置 → 关于 QuickDict」查看当前版本，并对照[正式版发布说明](https://github.com/miyabizzz/QuickDict/releases/latest)。
+下方下载链接始终指向 GitHub 最新正式版。不同版本可用的功能可能不同，请在「托盘 → 设置 → 关于 QuickDict」查看当前版本，并对照[正式版发布说明](https://github.com/miyabizzz/QuickDict/releases/latest)。
 :::
 
 ## 下载便携版
 
 <ReleaseDownload />
 
-电脑需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。要确认系统类型，打开 Windows 设置 → 系统 → 关于，查看「系统类型」。
+电脑需要 {{ $spec.windows }} 和 {{ $spec.framework }}。要确认系统类型，打开 Windows 设置 → 系统 → 关于，查看「系统类型」。
 
 1. 在资源管理器中右击 ZIP，选择「全部解压」。
 2. 选择独立文件夹，例如 `D:\Apps\QuickDict`。保留解压后的目录结构。

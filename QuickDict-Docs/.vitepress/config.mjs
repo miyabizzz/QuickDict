@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitepress'
 import { copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import product from './product.json'
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -9,6 +10,7 @@ export default defineConfig({
   base: '/docs/',
   outDir: '../docs/docs',
   async buildEnd({ outDir }) {
+    await copyFile(new URL('./product.json', import.meta.url), join(outDir, 'product.json'))
     await copyFile(new URL('./release.js', import.meta.url), join(outDir, 'release.js'))
   },
   srcExclude: ['README.md'],
@@ -54,7 +56,10 @@ export default defineConfig({
     search:{provider:'local',options:{
       // Only the search index receives extra word boundaries for Chinese.
       _render(source, env, md) {
-        const html = md.render(source, env)
+        const html = md.render(source.replace(/\{\{\s*\$spec\.(\w+)\s*\}\}/g, (_, key) => {
+          if (!Object.hasOwn(product, key)) throw new Error('Unknown product field: ' + key)
+          return product[key]
+        }), env)
         if (env.frontmatter?.search === false || env.frontmatter?.layout === 'home') return ''
         const words = new Intl.Segmenter('zh-CN', { granularity: 'word' })
         return html.replace(/<p>([\s\S]*?)<\/p>/g, (p, body) => {
