@@ -53,6 +53,10 @@ article:nth-child(2) svg{color:#7355d8}
 article:last-child svg{color:#008983}
 h2{font-size:22px;margin:12px 0 8px}
 article p,details p{line-height:1.9}
+.reading{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:32px 6%;padding:42px 0;border-bottom:1px solid #899bba44}
+.reading a{display:inline-flex;margin-top:12px;color:#245dcc;font-weight:600}
+.reading a:hover{text-decoration:underline}
+@media(prefers-color-scheme:dark){.reading a{color:#94baff}}
 #start{max-width:800px;margin:70px auto}
 #start h2{font-size:30px;margin-bottom:20px}
 details{border-bottom:1px solid #dce4f1;padding:18px 0}
@@ -118,6 +122,10 @@ h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;marg
 <h2>中英互译，离线或在线</h2><p>安装离线组件后，断网也能翻译整句。配置在线翻译后，按回车就能切换译文。</p></article>
 <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
 <h2>轻点朗读，随听随查</h2><p>点一下喇叭，听单词或英文整句。默认使用 Windows 离线语音，也可选装 Edge 在线语音。</p></article>
+</section>
+<section class="reading" aria-label="收藏与阅读">
+<div><h2>查过的词，随时回来复习</h2><p>点星标收藏生词，用英文或中文释义找回来。听发音、读双语例句，再顺着近义词和反义词继续查。</p><a href="./docs/guide/favorites.html">使用单词收藏夹 →</a></div>
+<div><h2>读长文时，遇到生词直接点</h2><p>对照原文和译文，点英文单词就能查看释义并收藏。临时切到其他窗口，60 秒内回来还能接着读。</p><a href="./docs/guide/offline.html#reading">了解双语对照 →</a></div>
 </section>
 <section id="start"><h2>快速上手</h2>
 <details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 64 位 Windows 10 或 11 和 .NET Framework 4.8。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
