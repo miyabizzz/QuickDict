@@ -1,13 +1,21 @@
 <script setup>
 import DefaultTheme from 'vitepress/theme-without-fonts'
 import { useData, withBase } from 'vitepress'
-import { onMounted, provide, shallowRef, watch } from 'vue'
+import { getCurrentInstance, onMounted, provide, shallowRef, watch } from 'vue'
 import { fallback, latestRelease } from '../release.js'
 
 const { frontmatter } = useData()
 const release = shallowRef(fallback)
 provide('quickdict-release', release)
+const spec = getCurrentInstance().appContext.config.globalProperties.$spec
 onMounted(() => {
+  fetch(withBase('/product.json'), {cache:'no-cache'})
+    .then(r => r.ok ? r.json() : {})
+    .then(data => {
+      for (const key of Object.keys(spec)) {
+        if (typeof data[key] === 'string' && data[key]) spec[key] = data[key]
+      }
+    }).catch(() => {}) // Keep the snapshot bundled with this build.
   let pending
   watch(() => frontmatter.value.layout === 'home' || frontmatter.value.download === true, async needed => {
     if (!needed) return
@@ -27,7 +35,7 @@ onMounted(() => {
     </template>
     <template #layout-bottom>
       <footer v-if="frontmatter.layout === 'home'">
-        QuickDict {{ release.version }} · Windows 10 / 11 x64
+        QuickDict {{ release.version }} · {{ $spec.windows }}
       </footer>
     </template>
   </DefaultTheme.Layout>
