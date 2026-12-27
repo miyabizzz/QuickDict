@@ -10,17 +10,20 @@ using System.Windows.Threading;
 namespace QuickDict {
     sealed partial class Floating {
         const string CopyIcon="M9 9 H20 V21 H9 Z M5 15 H4 V3 H15 V5";
-        const double FieldInset=63, ToolsWidth=84;
+        const double FieldInset=63, ToolsWidth=126;
         readonly DispatcherTimer idleModel=new DispatcherTimer {Interval=TimeSpan.FromSeconds(35)};
-        bool live,composing;
+        internal const int MaxSourceLength=12000;
+        bool live,composing,pastePending;
+        readonly TranslateTransform favoriteMotion=new TranslateTransform();
         Grid heading;
+        TextBlock editorTitle;
         StackPanel actions;
-        Button returnButton,copyInput,clearInput,readInput;
-        ScrollViewer output;
+        Button returnButton,copyInput,clearInput,readInput,pinButton,closeEditor,openFavorites,lookupClear;
+        ResultPane output;
         Border rule;
         readonly RectangleGeometry fieldClip=new RectangleGeometry();
         double sourceHeight;
-        double PanelTop {get{return barY-(layout.Up?layout.Room+Placement.Gap:0);}}
+        double PanelTop {get{return barY-PanelRise;}}
         static readonly DependencyProperty SheetProperty=DependencyProperty.Register(
             "SheetProgress",typeof(double),typeof(Floating),new PropertyMetadata(0.0,
             delegate(DependencyObject d,DependencyPropertyChangedEventArgs e) {
@@ -32,8 +35,10 @@ namespace QuickDict {
         void BuildEditor() {
             // Keep the TextBox in its original visual tree, including during reversals.
             heading=new Grid {Height=Bar-2,VerticalAlignment=VerticalAlignment.Top};
-            var title=UI.Text("即时翻译",17,UI.Ink,true);
-            title.HorizontalAlignment=HorizontalAlignment.Center;
+            var title=editorTitle=UI.Text("即时翻译",17,UI.Ink,true);
+            title.HorizontalAlignment=HorizontalAlignment.Left;
+            title.Margin=new Thickness(50,0,0,0);
+            title.IsHitTestVisible=false;
             returnButton=UI.ActionIcon(UI.Back,ReturnToLookup,"清空并返回查词");
             returnButton.HorizontalAlignment=HorizontalAlignment.Left;
             returnButton.Margin=new Thickness(5,0,0,0);
@@ -43,26 +48,36 @@ namespace QuickDict {
             readInput=UI.ActionIcon(UI.Sound,SpeakSource,"朗读原文",20);
             readInput.HorizontalAlignment=HorizontalAlignment.Right;
             readInput.Margin=new Thickness(0,0,ToolsWidth+8,0);
+            pinButton=UI.ActionIcon(PinIcon,()=>SetPinned(!pinned),"固定窗口",20,true);
+            pinButton.HorizontalAlignment=HorizontalAlignment.Right;
+            heading.Children.Add(pinButton);
             heading.Children.Add(returnButton);
             heading.Children.Add(title);
             heading.Children.Add(readInput);
             actions=new StackPanel {Orientation=Orientation.Horizontal,Height=Bar-2,
                 VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right};
             copyInput=UI.ActionIcon(CopyIcon,()=>CopyText(input.Text,"原文"),"复制输入内容",19);
-            clearInput=UI.ActionIcon(UI.Close,ClearSource,"清空输入",19);
-            foreach(var button in new[]{copyInput,clearInput}) {
-                button.Width=ToolsWidth/2;
-                button.Clip=new EllipseGeometry(new Point(ToolsWidth/4,22),ToolsWidth/4,21);
+            clearInput=UI.ActionIcon("M3 6 H21 M9 6 V3 H15 V6 M5 6 L6 21 H18 L19 6 M10 10 V17 M14 10 V17",ClearSource,"清空输入",19);
+            closeEditor=UI.ActionIcon(UI.Close,Fold,"关闭翻译窗口",19);
+            lookupClear=UI.ActionIcon(UI.Close,ClearSource,"清空查词内容",19);
+            openFavorites=UI.ActionIcon(StarIcon,ShowFavorites,"单词收藏夹",20);
+            openFavorites.RenderTransform=favoriteMotion;
+            foreach(var button in new[]{openFavorites,lookupClear,copyInput,clearInput,closeEditor}) {
+                button.Width=42;
+                button.Clip=new EllipseGeometry(new Point(21,22),21,21);
+                button.ToolTip=System.Windows.Automation.AutomationProperties.GetName(button);
                 actions.Children.Add(button);
             }
+            SetPinned(false);
             rule=UI.Box(UI.Line,0);
             rule.Height=1;rule.VerticalAlignment=VerticalAlignment.Top;
-            output=new ScrollViewer {Focusable=false,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,PanningMode=PanningMode.VerticalOnly};
+            output=new ResultPane();
             foreach(var item in new FrameworkElement[]{heading,actions,rule,output}) {
                 Grid.SetColumnSpan(item,3);
                 controls.Children.Add(item);
             }
+            BuildTip();
+            BuildReadingLayout();
             idleModel.Tick+=delegate {
                 idleModel.Stop();
                 if(translating==null && translator!=null) translator.Release();
@@ -80,9 +95,17 @@ namespace QuickDict {
                         if(expanded && !ignore && !composing && version==generation) Edited();
                     }));
                 }),true);
+            // WPF performs the paste itself, retaining caret, undo and replacement semantics.
+            DataObject.AddPastingHandler(input,delegate(object sender,DataObjectPastingEventArgs e){
+                if(e.CommandCancelled || live || !expanded)return;
+                pastePending=true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate{pastePending=false;}));
+            });
             input.TextChanged+=delegate {
+                bool pasted=pastePending;
+                pastePending=false;
                 UpdateTools();
-                if(expanded && !ignore) Edited();
+                if(expanded && !ignore) Edited(pasted);
             };
             UpdateTools();
         }
@@ -96,33 +119,35 @@ namespace QuickDict {
             catch(System.Runtime.InteropServices.ExternalException) {Status("剪贴板正忙，请重试");}
         }
         double ActionsWidth() {
-            return copyInput!=null && copyInput.Visibility==Visibility.Visible ? ToolsWidth : ToolsWidth/2;
+            return copyInput!=null && copyInput.Visibility==Visibility.Visible ? ToolsWidth : 42;
         }
         void UpdateTools() {
             bool empty=input.Text.Length==0;
             placeholder.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
-            actions.Visibility=empty?Visibility.Collapsed:Visibility.Visible;
-            // In lookup the input-bar copy action is removed; the detail card
-            // owns the word copy button. Live translation keeps copying source.
-            copyInput.Visibility=live?Visibility.Visible:Visibility.Collapsed;
+            openFavorites.Visibility=!live && empty?Visibility.Visible:Visibility.Collapsed;
+            lookupClear.Visibility=!live && !empty?Visibility.Visible:Visibility.Collapsed;
+            closeEditor.Visibility=clearInput.Visibility=copyInput.Visibility=live?Visibility.Visible:Visibility.Collapsed;
+            copyInput.IsEnabled=clearInput.IsEnabled=!empty;
+            copyInput.Opacity=clearInput.Opacity=empty?.36:1;
             readInput.Visibility=!empty && Sentence.Language(input.Text)!="zh_en"?Visibility.Visible:Visibility.Collapsed;
+            pinButton.Margin=new Thickness(0,0,ToolsWidth+8+(readInput.Visibility==Visibility.Visible?44:0),0);
             SetFieldBounds();
         }
         void ArrangeEditor() {
-            sourceHeight=Math.Max(36,Math.Min(114,Math.Floor(layout.Room*.43)));
-            double line=Bar+sourceHeight+6;
-            rule.Margin=new Thickness(18,line,18,0);
-            output.Margin=new Thickness(5,line+4,5,10);
+            ArrangeReadingRows();
             SetFieldBounds();
         }
         void SetFieldBounds() {
             bool wide=live || SheetProgress>0;
             centerGrid.Height=wide?sourceHeight:Bar-2;
+            bool left=layout.OpensLeft && openFavorites.Visibility==Visibility.Visible;
             centerGrid.Margin=wide?new Thickness(17,0,17,0):
-                new Thickness(FieldInset,0,FieldInset+(input.Text.Length>0?ActionsWidth():0),0);
+                new Thickness(FieldInset+(left?ActionsWidth():0),0,FieldInset+(left?0:ActionsWidth()),0);
         }
-        void DrawEditor(double t,double growth) {
-            Canvas.SetTop(controls,barY+1-(layout.Up?growth:0));
+        void DrawEditor(double t,double growth,double rise) {
+            Canvas.SetTop(controls,barY+1-rise);
+            if(toast.Visibility==Visibility.Visible && live)Canvas.SetTop(toast,barY-rise+12);
+            DrawSource(t);
             controls.Height=Bar-2+growth;
             double normal=1-Ramp(t,0,.32);
             orb.Opacity=search.Opacity=back.Opacity=normal;
@@ -151,6 +176,12 @@ namespace QuickDict {
         void Morph(bool toLive) {
             if(live==toLive) return;
             live=toLive;
+            if(toLive)UpdateReadingLayout(null);
+            else {
+                SetSourceMode(0);input.OpacityMask=null;
+                if(writing){writing=false;UI.Animate(this,WritingProperty,Writing,0,185);}
+            }
+            editorTitle.Visibility=Visibility.Visible;
             double from=SheetProgress,to=toLive?1:0;
             if(toLive) {
                 input.TextWrapping=TextWrapping.Wrap;
@@ -171,6 +202,7 @@ namespace QuickDict {
                     placeholder.Text="输入英文或中文";
                     placeholder.VerticalAlignment=VerticalAlignment.Center;
                     output.Content=null;
+                    ResetReadingSpace();
                     UpdateTools();
                 }
             };
@@ -184,7 +216,33 @@ namespace QuickDict {
                 input.FontSize,input.Foreground,scale);
             return measure.WidthIncludingTrailingWhitespace>width;
         }
-        void Edited() {
+        void OpenDraft(){
+            HideList();choices.Clear();buttons.Clear();selection=-1;
+            Morph(true);
+            output.Content=ManualActions();
+            output.ScrollToTop();
+        }
+        void ImportText(string text,bool capture,bool submit){
+            if(!expanded || live || input.Text.Length!=0 || String.IsNullOrWhiteSpace(text))return;
+            ++generation;++homeTicket;pendingTabs=0;firstSearch=null;
+            ResetAi();CancelTranslation();ResetTrail();
+            HideList();ignore=true;
+            try{input.Text=text;}finally{ignore=false;}
+            if(!submit && (capture || Overflows(input.Text)))OpenDraft();
+            input.Focus();input.SelectAll();
+            if(submit)RunLive();
+            // A multi-line selection normally scrolls to its active end.
+            // Start at the first line without moving the caret during later edits.
+            int version=generation;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
+                if(expanded && version==generation && input.SelectionLength==input.Text.Length){
+                    input.ScrollToHorizontalOffset(0);
+                    input.ScrollToVerticalOffset(0);
+                }
+            }));
+        }
+        void Edited(bool pasted=false) {
+            ++homeTicket;clipSuggestion=null;ResetTrail();ClearReading();
             firstSearch=null;
             ++generation;
             pendingTabs=0;
@@ -192,9 +250,19 @@ namespace QuickDict {
             CancelTranslation();
             speaker.Stop();Status("");
             if(composing) return;
-            if(!live) {Query(false);return;}
-            if(input.Text.Length==0) StopTranslation();
-            else if(translator!=null) {idleModel.Stop();idleModel.Start();}
+            if(!live) {
+                if(pasted && Overflows(input.Text))OpenDraft();
+                else Query(false);
+                return;
+            }
+            if(input.Text.Length==0){
+                output.Content=null;
+                ResetEditor();
+                LookupHome(null);
+                return;
+            }
+            UpdateReadingLayout(null);
+            if(translator!=null) {idleModel.Stop();idleModel.Start();}
             output.Content=input.Text.Trim().Length>0?ManualActions():null;
             output.ScrollToTop();
         }
@@ -212,7 +280,10 @@ namespace QuickDict {
         }
         void ShowTranslation(UIElement content) {
             if(!live) return;
+            HideTip();
+            savedOutputOffset=0;
             output.Content=content;
+            if(content is TranslationPage)UpdateReadingLayout((TranslationPage)content);
             output.ScrollToTop();
             output.IsEnabled=output.IsHitTestVisible=true;
             UI.Animate(output,OpacityProperty,Math.Min(.55,output.Opacity),1,160);
@@ -226,6 +297,8 @@ namespace QuickDict {
             if(translator!=null) translator.Release();
         }
         void ResetEditor() {
+            ClearReading();
+            SetPinned(false);
             temporaryHy=null;
             firstSearch=null;
             composing=false;
@@ -239,7 +312,7 @@ namespace QuickDict {
         }
         void ReturnToLookup() {
             ClearSource();
-            ResetEditor();
+            if(live){ResetEditor();LookupHome(null);}
         }
     }
 }

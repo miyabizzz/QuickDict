@@ -59,7 +59,19 @@ namespace QuickDict {
                 temporary=null;
             }
         }
-        public static byte[] Offline(string text) {
+        public async void Syllable(string ipa,Action<string> status){
+            Stop();
+            current=new CancellationTokenSource();
+            var token=current.Token;
+            try{
+                var wave=await Task.Run(()=>Offline("sound",ipa));
+                if(token.IsCancellationRequested)return;
+                sound=new SoundPlayer(new MemoryStream(wave));
+                sound.Play();
+            }catch(Exception){if(!token.IsCancellationRequested)status("请安装支持音标的 Windows 英语语音");}
+        }
+        public static byte[] Offline(string text){return Offline(text,null);}
+        internal static byte[] Offline(string text,string ipa) {
             using (var synth=new SpeechSynthesizer())
             using (var stream=new MemoryStream()) {
                 var voice=synth.GetInstalledVoices().FirstOrDefault(v => v.Enabled &&
@@ -67,7 +79,12 @@ namespace QuickDict {
                 if (voice==null) throw new InvalidOperationException();
                 synth.SelectVoice(voice.VoiceInfo.Name);
                 synth.SetOutputToWaveStream(stream);
-                synth.Speak(text);
+                if(ipa==null)synth.Speak(text);
+                else{
+                    var prompt=new PromptBuilder(voice.VoiceInfo.Culture);
+                    prompt.AppendTextWithPronunciation(text,ipa);
+                    synth.Speak(prompt);
+                }
                 synth.SetOutputToNull();
                 return stream.ToArray();
             }

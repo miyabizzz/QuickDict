@@ -13,9 +13,10 @@ namespace QuickDict {
         [DllImport("user32.dll")] static extern uint GetMenuItemID(IntPtr menu,int index);
         [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wParam,IntPtr lParam);
 
-        public static ContextMenu Create(bool visible,Action toggle,Action settings,Action quit) {
+        public static ContextMenu Create(bool visible,Action toggle,Action favorites,Action settings,Action quit) {
             return new ContextMenu(new[] {
                 new MenuItem(visible?"隐藏悬浮窗":"显示悬浮窗",delegate {toggle();}),
+                new MenuItem("单词收藏夹",delegate {favorites();}),
                 new MenuItem("设置",delegate {settings();}),
                 new MenuItem("-"),
                 new MenuItem("退出 QuickDict",delegate {quit();})

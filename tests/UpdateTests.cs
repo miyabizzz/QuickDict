@@ -117,17 +117,17 @@ namespace QuickDict {
                         y+(Bar+layout.Room+Placement.Gap)*zoom<=bounds.Bottom+1),"scaled corners");
                 }
             }
-            for(int i=0;i<3;i++) {
+            for(int i=0;i<4;i++) {
                 int selected=-1;
-                using(var menu=TrayMenu.Create(i!=1,()=>selected=0,()=>selected=1,()=>selected=2)) {
+                using(var menu=TrayMenu.Create(i!=1,()=>selected=0,()=>selected=1,()=>selected=2,()=>selected=3)) {
                     var items=menu.MenuItems;
-                    Tests.Check(GetMenuItemCount(menu.Handle)==4 && items[0].Text==(i!=1?"隐藏悬浮窗":"显示悬浮窗")
-                        && items[1].Text=="设置" && items[2].Text=="-" && items[3].Text=="退出 QuickDict","native menu items");
+                    Tests.Check(GetMenuItemCount(menu.Handle)==5 && items[0].Text==(i!=1?"隐藏悬浮窗":"显示悬浮窗")
+                        && items[1].Text=="单词收藏夹" && items[2].Text=="设置" && items[3].Text=="-" && items[4].Text=="退出 QuickDict","native menu items");
                     foreach(System.Windows.Forms.MenuItem item in items)
                         Tests.Check(!item.OwnerDraw,"Windows draws all tray menu rows");
                     TrayMenu.Execute(menu,0);
                     Tests.Check(selected==-1,"cancel native menu");
-                    TrayMenu.Execute(menu,GetMenuItemID(menu.Handle,i==2?3:i));
+                    TrayMenu.Execute(menu,GetMenuItemID(menu.Handle,i==3?4:i));
                     Tests.Check(selected==i,"native menu command");
                 }
             }

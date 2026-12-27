@@ -17,6 +17,7 @@ namespace QuickDict {
         public int LookupZoom=100;
         public double Zoom {get{return LookupZoom/100.0;}}
         public bool AlwaysOnTop=true;
+        public bool RememberWords=true,ClipboardPreview=true,ShowExamples=true,ShowRelated=true;
         public bool Spelling=true,SelectionLookup=true;
         public const int MinDoubleMs=200,MaxDoubleMs=1000;
         public bool DoubleEnter=true;
@@ -60,6 +61,10 @@ namespace QuickDict {
                 LookupWidth=Clamp(Read(k,"LookupWidth",DefaultWidth),MinWidth,MaxWidth);
                 LookupZoom=Clamp(Read(k,"LookupZoom",100),MinZoom,MaxZoom);
                 AlwaysOnTop=Read(k,"AlwaysOnTop",1)!=0;
+                ShowExamples=Read(k,"ShowExamples",1)!=0;
+                ShowRelated=Read(k,"ShowRelated",1)!=0;
+                RememberWords=Read(k,"RememberWords",1)!=0;
+                ClipboardPreview=Read(k,"ClipboardPreview",1)!=0;
                 Spelling=Read(k,"Spelling",1)!=0;
                 SelectionLookup=Read(k,"SelectionLookup",1)!=0;
                 DoubleEnter=Read(k,"DoubleEnter",1)!=0;
@@ -122,6 +127,10 @@ namespace QuickDict {
                     k.SetValue("LookupWidth",LookupWidth);
                     k.SetValue("LookupZoom",LookupZoom);
                     k.SetValue("AlwaysOnTop",AlwaysOnTop?1:0);
+                    k.SetValue("ShowExamples",ShowExamples?1:0);
+                    k.SetValue("ShowRelated",ShowRelated?1:0);
+                    k.SetValue("RememberWords",RememberWords?1:0);
+                    k.SetValue("ClipboardPreview",ClipboardPreview?1:0);
                     k.SetValue("Spelling",Spelling?1:0);
                     k.SetValue("OcrKey",OcrKey);
                     k.SetValue("OcrEnabled",OcrEnabled?1:0);
@@ -182,6 +191,11 @@ namespace QuickDict {
         UpdateService updates;
         readonly ComponentJobs jobs=new ComponentJobs();
         bool menuOpen;
+        // Some theme schedulers only write the personalization key. Recheck
+        // between activations too, so already open windows track that change.
+        readonly DispatcherTimer themeWatch=new DispatcherTimer(DispatcherPriority.Background){
+            Interval=TimeSpan.FromSeconds(10)
+        };
         protected override void OnStartup(StartupEventArgs e) {
             base.OnStartup(e);
             bool existing=prefs.Load();
@@ -198,16 +212,22 @@ namespace QuickDict {
             },0x5146);
             prefs.ConfigureOptional();
             tray = new Forms.NotifyIcon {Icon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath),
-                Text="QuickDict · 单击打开菜单",Visible=true};
+                Text="QuickDict",Visible=true};
             tray.MouseClick += delegate(object sender,Forms.MouseEventArgs args) {
                 if (args.Button==Forms.MouseButtons.Left || args.Button==Forms.MouseButtons.Right) {
                     var point=Forms.Cursor.Position;
                     Dispatcher.BeginInvoke(new Action(()=>OpenMenu(point)));
                 }
             };
+            themeWatch.Tick+=delegate{UI.SyncTheme(prefs.Theme);};
+            themeWatch.Start();
             SystemEvents.UserPreferenceChanged += SystemChanged;
             SystemEvents.DisplaySettingsChanged += DisplayChanged;
+#if DEMO
+            if(!existing) prefs.Save();
+#else
             if (!existing) {prefs.SetStartup(true); prefs.Save();}
+#endif
             updates=new UpdateService(prefs);
             jobs.BeforeWrite=floating.StopWorkers;
             jobs.AfterWrite=()=>{
@@ -226,14 +246,16 @@ namespace QuickDict {
                 updates.Notify("已成功更新至 "+Release.Version);
             if(e.Args.Length==1 && e.Args[0]=="--update-failed")
                 updates.Status="上次更新安装失败，请检查目录写入权限或文件占用";
+#if !DEMO
             updates.Start();
+#endif
         }
         void OpenMenu(System.Drawing.Point point) {
             if(menuOpen) return;
             floating.DeferLighting();
             menuOpen=true;
             try {
-                using(var menu=TrayMenu.Create(prefs.ShowOrb,ToggleOrb,OpenSettings,()=>Shutdown()))
+                using(var menu=TrayMenu.Create(prefs.ShowOrb,ToggleOrb,floating.ShowFavorites,OpenSettings,()=>Shutdown()))
                     TrayMenu.Open(menu,point);
             } finally {menuOpen=false;}
         }
@@ -247,6 +269,7 @@ namespace QuickDict {
                 tray.ShowBalloonTip(2500,"QuickDict","快捷键被占用，可在托盘菜单重新显示悬浮窗或修改快捷键。",Forms.ToolTipIcon.Warning);
         }
         void OpenSettings() {
+            UI.SyncTheme(prefs.Theme);
             if (settings==null) {
                 settings=new Settings(prefs,ApplyOptions,floating.DeferLighting,shortcut,ocrShortcut);
                 settings.BindTasks(jobs,updates);
@@ -257,12 +280,13 @@ namespace QuickDict {
             settings.Activate();
         }
         void SystemChanged(object sender,UserPreferenceChangedEventArgs e) {
-            Dispatcher.BeginInvoke(new Action(delegate {if(prefs.Theme==0) UI.Theme(0);}));
+            Dispatcher.BeginInvoke(new Action(delegate {UI.SyncTheme(prefs.Theme);}));
         }
         void DisplayChanged(object sender,EventArgs e) {
             Dispatcher.BeginInvoke(new Action(delegate {floating.ResetPosition();}));
         }
         protected override void OnExit(ExitEventArgs e) {
+            themeWatch.Stop();
             if(updates!=null) updates.Stop();
             SystemEvents.UserPreferenceChanged -= SystemChanged;
             SystemEvents.DisplaySettingsChanged -= DisplayChanged;

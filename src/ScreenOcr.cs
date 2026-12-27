@@ -57,6 +57,8 @@ namespace QuickDict {
                 if(crop==null)return;
                 using(crop){
                     if(closed || ticket!=shortcutEpoch || !prefs.OcrEnabled || Packs.Busy)return;
+                    DiscardSession();
+                    if(fixedBar!=null)fixedBar.DiscardSession();
                     SummonText(null,fromOrb,true);
                     var target=!fromOrb && fixedBar!=null && fixedBar.expanded?fixedBar:this;
                     if(!target.expanded || target.input.Text.Length!=0)return;
@@ -80,7 +82,7 @@ namespace QuickDict {
                         text=text.Substring(0,limit).TrimEnd();
                     }
                     if(text.Length!=0)target.SummonText(text,false,true);
-                    target.Status(text.Length==0?"未识别到文字":truncated?"内容过长，已截取前 512 个字符":"");
+                    target.Status(text.Length==0?"未识别到文字":truncated?"内容过长，已截取前 12000 个字符":"");
                 }
             }catch(OperationCanceledException){}
             catch(Exception){

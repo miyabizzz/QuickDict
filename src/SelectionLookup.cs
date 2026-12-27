@@ -6,7 +6,7 @@ using System.Windows.Automation;
 namespace QuickDict {
     static class SelectionReader {
         internal static string Clean(string value) {
-            if(String.IsNullOrWhiteSpace(value) || value.Length>512 || value.IndexOf('\0')>=0) return null;
+            if(String.IsNullOrWhiteSpace(value) || value.Length>Floating.MaxSourceLength || value.IndexOf('\0')>=0) return null;
             return value.Trim();
         }
         [StructLayout(LayoutKind.Sequential)]
@@ -43,7 +43,7 @@ namespace QuickDict {
                     if(element.TryGetCurrentPattern(TextPattern.Pattern,out pattern)) {
                         var ranges=((TextPattern)pattern).GetSelection();
                         if(ranges==null || ranges.Length!=1) return null;
-                        return Clean(ranges[0].GetText(513));
+                        return Clean(ranges[0].GetText(Floating.MaxSourceLength+1));
                     }
                     if(element.Current.ControlType==ControlType.Window || element.Current.ControlType==ControlType.Edit) break;
                     element=TreeWalker.ControlViewWalker.GetParent(element);
@@ -118,6 +118,12 @@ namespace QuickDict {
         }
         public void SummonShortcut() {if(!pickingArea)LookupGesture(false);}
         void LookupGesture(bool orbTap) {
+            if(parked || (fixedBar!=null && fixedBar.parked)){
+                DiscardOrbRead();++shortcutEpoch;
+                if(parked && moving){summonPending=true;pendingSelection=null;pendingOcr=false;return;}
+                if(parked)Expand();else fixedBar.OpenFixed(Area(center),started);
+                return;
+            }
             var foreground=GetForegroundWindow();
             var early=orbTap?pressSelection:null;
             var source=early==null?foreground:pressSource;
@@ -148,22 +154,11 @@ namespace QuickDict {
         }
         bool pendingOcr;
         void SummonText(string text,bool orbTap=false,bool capture=false) {
-            if(orbTap) Expand();else Summon();
+            if(parked && !capture) Expand();else if(orbTap) Expand();else Summon();
             if(summonPending) {pendingSelection=text;pendingOcr=capture;return;}
             var target=!orbTap && fixedBar!=null && fixedBar.expanded?fixedBar:this;
             if((!capture && !prefs.SelectionLookup) || String.IsNullOrEmpty(text) || !target.expanded || target.input.Text.Length!=0 || target.live) return;
-            // Selection import is an edit, never a query. The first explicit
-            // Enter / search action follows the normal dictionary-first path.
-            ++target.generation;
-            target.pendingTabs=0;
-            target.firstSearch=null;
-            target.ignore=true;
-            try {target.input.Text=text;target.input.SelectAll();}
-            finally {target.ignore=false;}
-            if(capture){
-                target.HideList();target.choices.Clear();target.buttons.Clear();target.selection=-1;
-                target.Morph(true);target.output.Content=target.ManualActions();
-            }
+            target.ImportText(text,capture,false);
         }
     }
 }

@@ -251,6 +251,10 @@ namespace QuickDict {
             return box;
         }
         UIElement ManualActions() {
+            if(live && sourceMode!=0){
+                parallel=false;
+                UpdateReadingLayout(null);
+            }
             if(!Packs.Offline && !prefs.AiEnabled) {
                 var note=UI.Text("离线翻译引擎未启用。请在「设置 → 翻译 → 离线翻译引擎」中选择引擎，或配置在线翻译。",15,UI.Muted);
                 note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=new Thickness(14,6,14,8);
@@ -277,34 +281,32 @@ namespace QuickDict {
             if(Packs.Busy){armedText=null;Status("组件正在维护");return;}
             if(!Packs.Offline) {armedText=null;queuedAi=false;ShowTranslation(ManualActions());return;}
             int id=++generation;
+            HideTip();
             speaker.Stop();Status("");
             choices.Clear();buttons.Clear();selection=-1;
             bool hy=UsingHy;
             if(!hy && translator==null)translator=new LocalTranslator(prefs.LocalResults);
-            string cached=hy?prefs.HyResults.Get(text):translator.Cached(text);
+            var resultsCache=hy?prefs.HyResults:prefs.LocalResults;
+            string cached=resultsCache.Get(text);
             if(retry) Status("正在重新翻译…");
-            else if(cached==null) ShowTranslation(Message(hy?"正在使用 Hy 1.5 翻译…":"正在离线翻译…"));
+            if(retry || cached==null) ShowTranslation(BusyResult(hy?"正在使用 Hy 1.5 翻译…":"正在离线翻译…"));
             using(var job=new CancellationTokenSource()) {
                 translating=job;
                 try {
-                    string result;
-                    if(hy){
-                        result=!retry && cached!=null?cached:await prefs.Hy.Translate(text,direction,job.Token);
-                        if(!job.IsCancellationRequested)prefs.HyResults.Put(text,result);
-                    }else result=await translator.Translate(text,direction,job.Token,retry);
-                    if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
+                    string result=!retry && cached!=null?cached:await RunParts(text,direction,false,hy,retry,job.Token);
+                    if(!job.IsCancellationRequested)resultsCache.Put(text,result);
+                    if(!job.IsCancellationRequested && id==generation && (expanded || parked) && !closed) {
                         offlineText=text;
                         Status("");
                         ShowTranslation(Translated(result,direction=="en_zh"));
                         if(prefs.AiEnabled && queuedAi && armedText==text) {queuedAi=false;RequestAi(text);}
                     }
                 } catch(Exception ex) {
-                    if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
+                    if(!job.IsCancellationRequested && id==generation && (expanded || parked) && !closed) {
                         armedText=null;queuedAi=false;
                         string error=ex is FileNotFoundException?"请在组件管理中修复离线翻译":
                             ex is TimeoutException?"翻译超时，请尝试较短的句子":"离线翻译失败，请检查翻译组件";
-                        if(retry && offlineText==text) Status(error);
-                        else {showingAi=false;ShowTranslation(ManualActions());Status(error);}
+                        ResetAi();ShowTranslation(ManualActions());Status(error);
                     }
                 } finally {
                     if(translating==job) translating=null;
@@ -312,7 +314,7 @@ namespace QuickDict {
             }
         }
         UIElement Translated(string result,bool chinese,bool ai=false) {
-            var block=new StackPanel {Margin=new Thickness(14,0,4,8)};
+            var block=new TranslationPage {Margin=new Thickness(14,0,4,8)};
             bool missing=result.Length==0;
             // Only English text is read aloud: source is English when the
             // result is Chinese; result is English when the source is Chinese.
@@ -325,7 +327,11 @@ namespace QuickDict {
             var line=UI.Columns(widths.ToArray());
             string caption=chinese?"英语 → 中文":"中文 → 英语";
             if(BothOffline && prefs.AiEnabled && prefs.LookupWidth<430)caption=chinese?"英 → 中":"中 → 英";
-            UI.Add(line,UI.Text(caption,14,UI.Muted));
+            var modeLabel=UI.Text(caption,14,UI.Muted);
+            block.Tools=line;
+            var body=missing?UI.Text("未识别出词义，请检查拼写。",16,UI.Muted):UI.Text(result,18);
+            block.Children.Add(body);
+            ReadingTools(block,body,result,modeLabel);
             if(BothOffline)UI.Add(line,OfflineMenu(),2);
             if(prefs.AiEnabled) UI.Add(line,EngineChoice(ai,slide),1);
             UI.Add(line,UI.ActionIcon("M20 10 A8 8 0 1 0 19.2 16 M20 4 V10 H14",
@@ -334,13 +340,10 @@ namespace QuickDict {
             int col=4;
             if(readResult) UI.Add(line,UI.ActionIcon(UI.Sound,read,"朗读译文",19),col++);
             if(!missing) UI.Add(line,UI.ActionIcon(CopyIcon,()=>CopyText(result,"译文"),"复制译文",19),col++);
-            block.Children.Add(line);
-            var body=missing?UI.Text("未识别出词义，请检查拼写。",16,UI.Muted):UI.Text(result,18);
             body.Margin=new Thickness(0,0,12,0);
             body.TextWrapping=TextWrapping.Wrap;
             body.TextTrimming=TextTrimming.None;
             body.LineHeight=28;
-            block.Children.Add(body);
             if(ai) aiStreamBody=body;
             return block;
         }
