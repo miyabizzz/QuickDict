@@ -29,7 +29,7 @@ onMounted(() => {
   <DefaultTheme.Layout>
     <template #home-hero-actions-after>
       <div class="hero-links">
-        <a :href="withBase('/guide/start.html')">快速上手</a>
+        <a :href="withBase('/guide/start.html')">进入文档</a>
         <a :href="release.url">{{ release.size ? '下载 Windows 版' : '查看最新发布 ↗' }}</a>
       </div>
     </template>
