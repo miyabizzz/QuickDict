@@ -92,7 +92,7 @@ namespace QuickDict {
                 }
                 Tests.Check(lex.Lookup("tru",false,true).First().Word=="true" && lex.Lookup("aple",false,true).First().Word=="apple","ranking");
             }
-            Tests.Check(SelectionReader.Clean(" apple ")=="apple" && SelectionReader.Clean(new string('a',513))==null &&
+            Tests.Check(SelectionReader.Clean(" apple ")=="apple" && SelectionReader.Clean(new string('a',513))!=null && SelectionReader.Clean(new string('a',12001))==null &&
                 SelectionReader.Clean("  \r\n")==null,"selection length");
             prefs.ShowOrb=false;
             PrepareOrb();CheckHiddenSelection();SummonText("went");Tests.Pump(390);

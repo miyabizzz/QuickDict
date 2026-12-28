@@ -13,6 +13,8 @@ namespace QuickDict {
         double goal,origin;
         Border underTitle;
         TranslateTransform pin;
+        readonly GradientStop upperEdge=new GradientStop(Colors.Black,0);
+        readonly GradientStop upperBody=new GradientStop(Colors.Black,.06);
         readonly GradientStop start=new GradientStop(Colors.Black,.94);
         readonly GradientStop end=new GradientStop(Colors.Black,1);
         static readonly DependencyProperty FaderProperty=DependencyProperty.RegisterAttached(
@@ -20,7 +22,7 @@ namespace QuickDict {
 
         public SettingsScroll(){
             var fade=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(0,1)};
-            fade.GradientStops.Add(new GradientStop(Colors.Black,0));
+            fade.GradientStops.Add(upperEdge);fade.GradientStops.Add(upperBody);
             fade.GradientStops.Add(start);fade.GradientStops.Add(end);
             OpacityMask=fade;
             Unloaded+=delegate{StopMotion();};
@@ -64,7 +66,13 @@ namespace QuickDict {
         void Fade(double top){
             if(pin!=null)pin.Y=top;
             if(underTitle!=null)underTitle.Opacity=Math.Min(1,top/22);
-            double stop=Math.Max(0,1-42/Math.Max(1,ViewportHeight));
+            // Standalone lists have no pinned title to soften the upper edge.
+            double band=Math.Min(.35,32/Math.Max(1,ViewportHeight));
+            double upper=pin==null?Math.Max(0,Math.Min(1,top/22)):0;
+            byte opacity=(byte)Math.Round(255*(1-upper));
+            if(upperEdge.Color.A!=opacity)upperEdge.Color=Color.FromArgb(opacity,0,0,0);
+            if(upperBody.Offset!=band)upperBody.Offset=band;
+            double stop=1-Math.Min(.35,42/Math.Max(1,ViewportHeight));
             if(start.Offset!=stop)start.Offset=stop;
             byte alpha=(byte)Math.Round(255*(1-Math.Min(1,Math.Max(0,ScrollableHeight-top)/32)));
             if(end.Color.A!=alpha)end.Color=Color.FromArgb(alpha,0,0,0);

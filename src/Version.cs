@@ -10,8 +10,8 @@ using System.IO;
 
 namespace QuickDict {
     static class Release {
-        public const string Numeric="1.8.0";
-        public const string Version=Numeric; // For a hotfix use Numeric + "-fix1".
+        public const string Numeric="1.9.0.0";
+        public const string Version="1.9.0"; // Append "-fix1" to the public version for a hotfix.
     }
 
     // Compare the entire numeric version first. A fix belongs only to its base.
@@ -37,7 +37,9 @@ namespace QuickDict {
             return result;
         }
         internal static bool IsUpgrade(string target,string current) {
-            return Parse(target).CompareTo(Parse(current))>0;
+            bool beta=current==Release.Version && current.EndsWith("-beta",System.StringComparison.Ordinal);
+            int order=Parse(target).CompareTo(Parse(beta?Release.Numeric:current));
+            return order>0 || (beta && order==0);
         }
     }
 }

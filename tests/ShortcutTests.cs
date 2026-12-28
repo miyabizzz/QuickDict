@@ -118,7 +118,7 @@ namespace QuickDict {
             var packs=Tests.FindButton(startupPage,"组件管理");
             Tests.Check(startupPage.Children.IndexOf(packs)==startupPage.Children.IndexOf(Tests.FindButton(startupPage,"软件更新"))+1,"components follows updates");
             packs.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
-            Tests.Check(scroll.Content==componentPage && (Uri)Tests.FindButton(componentPage,"如何迁移组件").Tag==new Uri(TransferGuide),"component docs");
+            Tests.Check(scroll.Content==componentPage && (Uri)Tests.FindButton(componentPage,"如何本地导入").Tag==new Uri(TransferGuide),"component docs");
             Tests.FindButton(componentPage,"返回设置").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Tests.Pump(350);
             Tests.Check(scroll.Content==startupPage,"components returns to general");
             Tests.Check(Tests.FindButton(startupPage,"快捷键设置")==null,"no separate shortcut category");
@@ -300,11 +300,7 @@ namespace QuickDict {
         [DllImport("user32.dll",EntryPoint="SendMessageW")]
         static extern IntPtr DeliverShortcut(IntPtr target,int message,IntPtr id,IntPtr data);
         public void CheckShortcut() {
-            var desktop=new System.Drawing.Rectangle(-1600,-200,3520,1280);
-            var monitor=new System.Drawing.Rectangle(-1600,-200,1600,900);
-            var hint=CaptureSheet.HintBounds(monitor,desktop);
-            Tests.Check(hint.Right==1588 && hint.Bottom==888 && CaptureSheet.CancelBounds(hint).Contains(1565,865) &&
-                !CaptureSheet.CancelBounds(hint).Contains(1565,25),"lower-right OCR hint and close target on offset monitor");
+            CaptureSheet.CheckHintBounds();
             Tests.Check(!LookupShortcut.Valid(65) && !LookupShortcut.Valid(123) &&
                 LookupShortcut.Valid(117) && LookupShortcut.Label(LookupShortcut.Default)=="Alt + P" &&
                 !LookupShortcut.Valid(0x020d),"valid keys");

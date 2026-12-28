@@ -11,6 +11,15 @@ namespace QuickDict {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetMenuItemCount(IntPtr menu);
         public void CheckUpdates() {
+            string icon=App.ToastIcon(System.IO.Path.GetFullPath(".cache"));
+            var png=new System.Windows.Media.Imaging.PngBitmapDecoder(new Uri(icon),
+                System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var xml=App.ToastContent("消息 & <检查>",icon);
+            var image=xml.GetElementsByTagName("image")[0] as Windows.Data.Xml.Dom.XmlElement;
+            Tests.Check(png.Frames[0].PixelWidth>=44 && image.GetAttribute("placement")=="appLogoOverride" &&
+                new Uri(image.GetAttribute("src")).LocalPath==icon &&
+                xml.GetElementsByTagName("text")[1].InnerText=="消息 & <检查>","local toast logo and escaped message");
+            Tests.Check(App.ToastContent("通知",null).GetElementsByTagName("image").Length==0,"text fallback");
             // Stop before capture and never show a selection overlay in tests.
             Packs.Busy=true;
             try{
@@ -117,17 +126,17 @@ namespace QuickDict {
                         y+(Bar+layout.Room+Placement.Gap)*zoom<=bounds.Bottom+1),"scaled corners");
                 }
             }
-            for(int i=0;i<3;i++) {
+            for(int i=0;i<4;i++) {
                 int selected=-1;
-                using(var menu=TrayMenu.Create(i!=1,()=>selected=0,()=>selected=1,()=>selected=2)) {
+                using(var menu=TrayMenu.Create(i!=1,()=>selected=0,()=>selected=1,()=>selected=2,()=>selected=3)) {
                     var items=menu.MenuItems;
-                    Tests.Check(GetMenuItemCount(menu.Handle)==4 && items[0].Text==(i!=1?"隐藏悬浮窗":"显示悬浮窗")
-                        && items[1].Text=="设置" && items[2].Text=="-" && items[3].Text=="退出 QuickDict","native menu items");
+                    Tests.Check(GetMenuItemCount(menu.Handle)==5 && items[0].Text==(i!=1?"隐藏悬浮窗":"显示悬浮窗")
+                        && items[1].Text=="收藏夹" && items[2].Text=="设置" && items[3].Text=="-" && items[4].Text=="退出 QuickDict","native menu items");
                     foreach(System.Windows.Forms.MenuItem item in items)
                         Tests.Check(!item.OwnerDraw,"Windows draws all tray menu rows");
                     TrayMenu.Execute(menu,0);
                     Tests.Check(selected==-1,"cancel native menu");
-                    TrayMenu.Execute(menu,GetMenuItemID(menu.Handle,i==2?3:i));
+                    TrayMenu.Execute(menu,GetMenuItemID(menu.Handle,i==3?4:i));
                     Tests.Check(selected==i,"native menu command");
                 }
             }

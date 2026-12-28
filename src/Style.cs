@@ -27,10 +27,15 @@ namespace QuickDict {
             Link = new SolidColorBrush(), TabTrack = new SolidColorBrush(), TabFace = new SolidColorBrush();
         public static bool Dark;
         static bool initialized;
+        internal static void SyncTheme(int mode) {
+            if(mode==0)Theme(0);
+        }
         public static void Theme(int mode) {
-            Dark = mode == 2 || (mode == 0 && Convert.ToInt32(Registry.GetValue(
+            bool dark = mode == 2 || (mode == 0 && Convert.ToInt32(Registry.GetValue(
                 @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme", 1) ?? 1) == 0);
+            if(initialized && Dark==dark)return;
+            Dark=dark;
             string[] colors = Dark ?
                 new [] {"F6F6F6","AEAEAF","252526","19191A","39393B","424244","555557","61ACFF","28282A","434345"} :
                 new [] {"1B1B1D","707073","FFFFFF","F4F4F5","E6E6E8","ECECEE","DFDFE2","0066CC","E6E6E9","FFFFFF"};
@@ -58,6 +63,24 @@ namespace QuickDict {
             return new DoubleAnimation(from,to,TimeSpan.FromMilliseconds(ms)) {
                 FillBehavior=FillBehavior.Stop,EasingFunction=new CubicEase {EasingMode=EasingMode.EaseOut}
             };
+        }
+        // Both settings and favorites keep the parent page beneath the detail page.
+        public static void SlidePages(UIElement outgoing,UIElement incoming,double width,bool back,Action done,bool reverse=false) {
+            double from=reverse?incoming.RenderTransform.Value.OffsetX:(back?-width*.27:width);
+            double alpha=reverse?incoming.Opacity:(back?.78:1);
+            double start=outgoing.RenderTransform.Value.OffsetX;
+            var leaving=new TranslateTransform();
+            var arriving=new TranslateTransform();
+            outgoing.RenderTransform=leaving;
+            incoming.RenderTransform=arriving;
+            outgoing.IsHitTestVisible=false;
+            incoming.IsHitTestVisible=true;
+            Panel.SetZIndex(outgoing,back?1:-1);
+            Panel.SetZIndex(incoming,0);
+            Animate(leaving,TranslateTransform.XProperty,start,back?width:-width*.27,310);
+            Animate(arriving,TranslateTransform.XProperty,from,0,310);
+            Animate(incoming,UIElement.OpacityProperty,alpha,1,295);
+            Animate(outgoing,UIElement.OpacityProperty,outgoing.Opacity,back?1:.76,310,done);
         }
         public static Border Box(Brush bg,double radius,UIElement child=null, bool edge=false) {
             return new Border { Background=bg, CornerRadius=new CornerRadius(radius), Child=child,

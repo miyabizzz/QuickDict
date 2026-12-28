@@ -428,6 +428,92 @@ class Tests {
     static int Main(string[] args) {
         try {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            if(args.Length>0 && args[0]=="sessions"){
+                foreach(bool useFixed in new[]{false,true})new Floating(new Preferences()).CheckSessions(useFixed);
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="hint"){
+                CaptureSheet.CheckHintBounds();
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);Pump();
+                    CaptureSheet.CheckHint(theme);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="guides"){
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);Pump();
+                    new Settings(new Preferences(),delegate{},delegate{}).CheckGuides(theme);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="panels"){
+                UI.Theme(0);bool actual=UI.Dark;
+                UI.Theme(actual?1:2);UI.SyncTheme(actual?1:2);
+                Check(UI.Dark!=actual,"preserve explicit mode");
+                UI.SyncTheme(0);Pump();
+                Check(UI.Dark==actual,"follow light or dark after missed event");
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);Pump();
+                    var settings=new Settings(new Preferences(),delegate{},delegate{});
+                    settings.PreviewUpdate();
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="library"){
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);
+                    new Floating(new Preferences{LookupWidth=440}).CheckLibrary(theme);
+                }
+                foreach(int z in new[]{80,100,150})
+                    new Floating(new Preferences{LookupWidth=380,LookupZoom=z}).CheckDetailBounds(z);
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="phrases"){
+                foreach(int width in new[]{380,440}){
+                    UI.Theme(width==380?1:2);Pump();
+                    new Floating(new Preferences{LookupWidth=width}).CheckPhrases(width);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="draft"){
+                foreach(int width in new[]{380,540}){
+                    UI.Theme(width==380?1:2);
+                    new Floating(new Preferences{LookupWidth=width}).CheckDraft(width);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="offline-wait"){
+                UI.Theme(2);Pump();
+                new Floating(new Preferences{LookupWidth=440}).CheckOfflineWait();
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="pending"){
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);Pump();
+                    new Floating(new Preferences{LookupWidth=theme==1?380:440}).CheckPending(theme);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="reading"){
+                foreach(int z in new[]{100,150,80}) {
+                    UI.Theme(z==100?1:2);
+                    new Floating(new Preferences{LookupWidth=380,LookupZoom=z}).CheckReading(z);
+                }
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="beta"){
+                UI.Theme(1);
+                new Floating(new Preferences{LookupWidth=380}).CheckBeta();
+                return 0;
+            }
+            if(args.Length>0 && args[0]=="demo") {
+                foreach(int theme in new[]{1,2}){
+                    UI.Theme(theme);
+                    new Floating(new Preferences{LookupWidth=theme==1?440:380}).CheckDemo(theme);
+                }
+                return 0;
+            }
             if(args.Length>0 && args[0]=="optional") {
                 OptionalTests.Run(args);return 0;
             }

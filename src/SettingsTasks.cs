@@ -101,7 +101,7 @@ namespace QuickDict {
         }
         void RequestInstall(){
             if(!Updates.Ready || Updates.InstallBlocked())return;
-            Ask("立即安装 "+Updates.Next+"？","QuickDict 将退出并重启。请先收起查词窗口。","立即安装",()=>{
+            Ask("重启并安装 "+Updates.Next+"？","仅重启 QuickDict。请先收起查词窗口。","立即重启",()=>{
                 if(Updates.InstallBlocked() || !Updates.CanRestart())ShowUpdates();
                 Updates.InstallNow();
             });

@@ -31,10 +31,17 @@ def translate(text, direction):
     tokenizer, engine = load_model(direction)
     parts = re.split(r"(?<=[。！？])\s*|(?<=[!?])\s+|(?<=\.)\s+(?=[A-Z])|[\r\n]+", text)
     tokens = [tokenizer.encode(s.strip(), out_type=str) for s in parts if s.strip()]
+    # A lone unknown word can cause OPUS to loop until the sentence limit.
+    # Do not shorten sentences or return a truncated guess as a definition.
+    word = direction == "en_zh" and re.fullmatch(r"[A-Za-z]{1,48}[.!?]?", text.strip())
+    limit = 24 if word else 512
     outputs = engine.translate_batch(tokens, beam_size=4, max_batch_size=4,
-                                     max_input_length=0, max_decoding_length=512,
+                                     max_input_length=0, max_decoding_length=limit,
                                      replace_unknowns=True)
     lines = ["".join(item.hypotheses[0]).replace("▁", " ").strip() for item in outputs]
+    if word and outputs and (len(outputs[0].hypotheses[0]) >= limit
+                             or re.search(r"(.{1,6})\1{5,}", lines[0])):
+        return ""
     if not lines or not all(lines):
         raise ValueError("empty translation")
     if direction == "en_zh":
