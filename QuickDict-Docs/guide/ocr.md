@@ -19,7 +19,7 @@
 | 引擎 | 使用条件 | 适合的场景 |
 | --- | --- | --- |
 | Windows OCR | 系统提供相应的英语或简体中文 OCR 语言支持 | 电脑已装好对应语言包，想直接开始识别 |
-| RapidOCR | 单独安装 RapidOCR 组件，使用 PP-OCRv6 和 ONNX Runtime，不依赖系统 OCR 语言包或 Python | 系统缺少语言支持，或需要换一种方式识别中英文 |
+| RapidOCR | 单独安装 RapidOCR，无需系统 OCR 语言包 | 系统缺少语言支持，或需要换一种方式识别中英文 |
 
 要换用 RapidOCR，点它旁边的「安装」，在[组件管理](./update)完成安装，再回到「文字识别引擎」选中 RapidOCR。
 
