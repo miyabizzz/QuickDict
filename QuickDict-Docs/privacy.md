@@ -2,7 +2,7 @@
 
 ## 查词历史与收藏 {#history}
 
-查词历史默认开启，最多保留 {{ $spec.history }} 个最近查过的英文单词。空白查词栏只显示最近的 {{ $spec.visible }} 个，有剪贴板卡片时显示 {{ $spec.withClipboard }} 个。
+查词历史默认关闭。升级时会保留已保存的设置。开启后，最多保留 {{ $spec.history }} 个最近查过的英文单词。空白查词栏只显示最近的 {{ $spec.visible }} 个，有剪贴板卡片时显示 {{ $spec.withClipboard }} 个。
 
 关闭「设置 → 查词 → 显示历史记录」会隐藏已有记录并停止新增。**关闭开关不会删除历史。** 如需删除，请在关闭前长按或右击历史单词，选择「清空历史」并确认。
 
@@ -11,7 +11,7 @@
 | 数据 | 文件位置 |
 | --- | --- |
 | 查词历史 | `%LOCALAPPDATA%\QuickDict\recent.txt` |
-| 单词收藏夹 | `%LOCALAPPDATA%\QuickDict\favorites.txt` |
+| 收藏夹（单词和短语） | `%LOCALAPPDATA%\QuickDict\favorites.txt` |
 
 ## 划词和剪贴板建议
 
