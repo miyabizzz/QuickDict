@@ -2,187 +2,512 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSansVF.min.css" crossorigin="anonymous" integrity="sha384-U8x6g07nETBORc1rxhodvJEdXMoxjXAX1LL5KfS6tBNDfHMlYJPjGR/GX+8x6Zv+" referrerpolicy="no-referrer" media="print" onload="this.media='all'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="./quickdict.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/misans@5.0.0/lib/Normal/MiSansVF.min.css" crossorigin="anonymous" integrity="sha384-U8x6g07nETBORc1rxhodvJEdXMoxjXAX1LL5KfS6tBNDfHMlYJPjGR/GX+8x6Zv+" referrerpolicy="no-referrer" media="print" onload="this.media='all'">
 <title>QuickDict · Windows 离线查词与翻译</title>
-<meta name="description" content="按 Alt + P，在当前窗口查词。QuickDict 内置离线词库，支持中文反查、英文朗读、离线翻译和可选在线翻译。">
+<meta name="description" content="在 Windows 上，选中文字，按 Alt + P 就能原地查词。QuickDict 内置离线词典，支持中文反查、短语点查、截图识别、英文朗读与中英互译。">
 <style>
-:root{color-scheme:light dark}
-*{box-sizing:border-box}
-body{margin:0;background:#f8faff;color:#102346;font:16px/1.7 "MiSans","MiSans VF","Microsoft YaHei",sans-serif}
-main,header,footer{width:min(1160px,90%);margin:auto}
-header,nav,a,.brand,footer,.actions,.bar,.tabs,summary{display:flex;align-items:center}
-header,footer,summary{justify-content:space-between}
-header{height:88px}
-a{color:inherit;text-decoration:none;gap:8px}
-nav{gap:32px;font-size:15px;font-weight:500}
-a:hover{color:#135be3}
-.brand{font-weight:700;font-size:24px;letter-spacing:-1px;gap:10px}
-svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
-.logo{width:37px;height:37px}
-.hero{display:grid;grid-template-columns:46% 54%;align-items:center;padding:42px 0 66px}
-h1{font-size:clamp(41px,4.65vw,64px);line-height:1.23;letter-spacing:-.055em;margin:18px 0 22px}
-em{font-style:normal;color:#225fea}
-.version{font-weight:600;color:#245dc6;letter-spacing:.02em;font-size:14px}
-p{color:#536582;margin:0}
-.lead{font-size:18px;max-width:405px;line-height:1.9;margin-right:24px}
-kbd{font:600 .86em "MiSans","MiSans VF",sans-serif;white-space:nowrap;color:#294368;background:white;border:1px solid #d6dfed;border-bottom-width:3px;border-radius:6px;padding:1px 6px}
-.actions{gap:23px;margin:31px 0 13px;font-size:15px;font-weight:600}
-.download{background:#185bec;color:white;padding:14px 23px;border-radius:14px;box-shadow:0 8px 22px #2464ed30;font-size:17px;gap:11px}
-.download:hover{background:#1149c7;color:white}
-small{font-size:13px;color:#61718a}
-.scene{height:486px;border-radius:36px;position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:linear-gradient(#6cb6fa,#ceefff 43%,#ffebcd 61%,#6a9eda)}
-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.demo{width:min(79%,440px);margin-bottom:15px}
-.bar,.result,.tabs{border:1px solid #ffffffdc;background:#fffffff0;backdrop-filter:blur(16px);box-shadow:0 14px 40px #16397424,0 2px 6px #114a8610}
-.bar{height:60px;border-radius:36px;padding:0 20px;gap:14px;font-size:19px}
-.bar svg{color:#2765e9;width:24px;height:24px}
-.bar span{flex:1}
-.result{margin-top:9px;border-radius:24px;padding:20px 26px;min-height:164px;background:#ffffffdf}
-.result strong{font-size:29px;letter-spacing:-.03em}
-.result p{font-size:15px;margin-bottom:10px}
-.result b{color:#245cc7;margin-right:12px}
-.tabs{position:absolute;bottom:26px;border-radius:30px;padding:4px;background:#102e627a;border-color:#ffffff40}
-button{cursor:pointer;font-weight:500;font-family:inherit;font-size:14px;color:white;border:none;background:transparent;padding:10px 18px;border-radius:30px}
-button:hover{background:#ffffff25}
-button[aria-pressed=true]{background:white;color:#114db8}
-#features{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;padding:46px 0 54px;border-block:1px solid #dce4f1}
-article svg{width:31px;height:31px;color:#2164e9;stroke-width:1.65}
-article:nth-child(2) svg{color:#7355d8}
-article:last-child svg{color:#008983}
-h2{font-size:22px;margin:12px 0 8px}
-article p,details p{line-height:1.9}
-.reading{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:32px 6%;padding:42px 0;border-bottom:1px solid #899bba44}
-.reading a{display:inline-flex;margin-top:12px;color:#245dcc;font-weight:600}
-.reading a:hover{text-decoration:underline}
-@media(prefers-color-scheme:dark){.reading a{color:#94baff}}
-#start{max-width:800px;margin:70px auto}
-#start h2{font-size:30px;margin-bottom:20px}
-details{border-bottom:1px solid #dce4f1;padding:18px 0}
-summary{cursor:pointer;font-weight:600;list-style:none}
-summary::after{content:'+';color:#2060e4;font-size:22px}
-details[open] summary::after{content:'−'}
-details p{padding:12px 24px 4px 0}
-footer{border-top:1px solid #dce4f1;padding:26px 0;color:#566986;font-size:14px}
-@media(prefers-color-scheme:dark){
-body{background:#0e1420;color:#eef3fc}
-p,footer{color:#b7c5db}
-small{color:#aabbd3}
-em,.version,a:hover,summary::after,.bar svg,.result b,article svg{color:#8ab6ff}
-.logo{border-radius:50%;outline:1px solid #ffffff45}
-kbd{background:#253248;color:#dce8ff;border-color:#445571}
-#features,details,footer{border-color:#2b384c}
-article:nth-child(2) svg{color:#baa9ff}
-article:last-child svg{color:#62dcd1}
-.scene{background:linear-gradient(#101e42,#345189 45%,#88769f 66%,#172946)}
-canvas{filter:brightness(.62) saturate(.85)}
-.bar,.result,.tabs{background:#101b30e8;border-color:#ffffff32;box-shadow:0 12px 32px #05091a40}
-button[aria-pressed=true]{background:#304d7d;color:#fff}
+:root {
+  color-scheme: light dark;
+  --page: #fcfbf8;
+  --ink: #1b2124;
+  --body: #444f54;
+  --muted: #626b6e;
+  --rule: #d7d9d6;
+  --blue: #175999;
+  --paper: #fff;
+  --wash: #eef3f6;
+  --mark: #c6e4fc;
+  --key: #f2f2ef;
+  --shadow: 0 9px 25px #1830491c, 0 1px 4px #18304914;
+  --sans: "MiSans","MiSans VF","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 }
-@media(max-width:920px){
-.hero{grid-template-columns:1fr;gap:36px;text-align:center;padding:26px 0 42px}
-.actions{justify-content:center}.lead{margin:auto;font-size:16px}.scene{height:420px}
-.demo{text-align:left}#features{gap:24px}article p{font-size:15px}
+@media (prefers-color-scheme:dark) {
+  :root {
+    --page: #191c1d;
+    --ink: #f4f3ee;
+    --body: #ced2d2;
+    --muted: #a9b1b6;
+    --rule: #3f4648;
+    --blue: #94cbff;
+    --paper: #26282a;
+    --wash: #212b32;
+    --mark: #27537a;
+    --key: #303436;
+    --shadow: 0 8px 26px #0004, 0 1px 4px #0003;
+  }
+  .logo { filter:invert(1) }
+  .landscape { filter:brightness(.66) saturate(.79) }
 }
-@media(max-width:660px){
-header{height:70px}.brand{font-size:21px}nav{gap:16px;font-size:14px}
-h1{font-size:clamp(34px,9.8vw,46px)}.lead{max-width:330px}.actions{gap:16px;margin-top:24px}
-.download{padding:13px 16px;font-size:15px}.scene{height:365px;border-radius:25px}
-.demo{width:89%}.bar{height:49px;font-size:16px}.result{padding:16px 20px;min-height:147px;font-size:15px}
-.result strong{font-size:24px}.tabs{bottom:17px}button{padding:10px 12px;font-size:13px}
-#features{grid-template-columns:1fr;padding:32px 0;gap:28px}article{padding-left:46px}article svg{float:left;margin-left:-46px}h2{margin:0 0 5px;font-size:19px}#start{margin:40px auto}
+[hidden] { display:none !important }
+* { box-sizing:border-box }
+body,h1,h2,h3,p,figure,blockquote { margin:0 }
+body { background:var(--page); color:var(--ink); font:16px/1.8 var(--sans); -webkit-font-smoothing:antialiased }
+svg { width:1.24em; height:1.24em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+a,button { color:inherit; text-decoration:none; touch-action:manipulation }
+button,input { font:inherit; background:none; color:inherit; padding:0; border:0 }
+button,summary { cursor:pointer }
+button,a { transition:background .15s, color .15s }
+:focus-visible { outline:3px solid var(--blue); outline-offset:4px }
+a:hover,button:hover,summary:hover { color:var(--blue) }
+p { color:var(--body); text-wrap:pretty }
+h1,h2,h3 { font-weight:680; line-height:1.32; letter-spacing:-.035em }
+h2 { font-size:clamp(27px,2.7vw,38px) }
+h3 { font-size:20px }
+kbd { white-space:nowrap; font:600 .87em "Segoe UI",var(--sans); background:var(--key); border:1px solid var(--rule); border-bottom-width:2px; color:var(--ink); padding:1px 6px 2px; border-radius:5px }
+.wrap { width:min(1184px,89%); margin-inline:auto }
+.row,.brand,.link,.cta,.demo-nav,.icon { display:flex; align-items:center }
+.row { justify-content:space-between; gap:14px }
+.brand { gap:10px; font:650 24px "Segoe UI",var(--sans); letter-spacing:-1.25px }
+.logo { width:36px; height:36px }
+header { min-height:86px; border-bottom:1px solid var(--rule) }
+nav { display:flex; align-items:center; gap:32px; font-size:15px; font-weight:540 }
+.link { gap:7px; width:fit-content }
+.link svg { width:18px; height:18px }
+.more { color:var(--blue); font-weight:560; gap:6px; margin-top:20px }
+.more:hover { text-decoration:underline; text-underline-offset:5px }
+.hero { display:grid; grid-template-columns:40fr 57fr; gap:3%; align-items:center; padding-block:60px 66px }
+.hero > *, .reading > *, .split > * { min-width:0 }
+.intro { padding-bottom:38px }
+h1 { font-size:clamp(48px,5.1vw,74px); line-height:1.22; letter-spacing:-.045em }
+.lead { max-width:23em; margin:24px 18px 32px 0; font-size:clamp(16px,1.28vw,18px); line-height:1.95 }
+.actions { display:flex; align-items:center; gap:24px; flex-wrap:wrap; font-size:15px }
+.cta { gap:12px; padding:14px 23px; background:var(--ink); color:var(--page); font-weight:620; font-size:17px; border-radius:10px }
+.cta:hover { background:var(--blue); color:var(--page) }
+.cta svg { width:18px; height:18px; fill:currentColor; stroke:none }
+.meta { margin-top:13px; color:var(--muted); font-size:13px }
+.meta span + span:not(:empty)::before { content:"·"; padding-inline:8px }
+.scene { width:100%; position:relative; isolation:isolate; background:#8fbfcf; border-radius:19px; overflow:hidden; display:flex; align-items:center; min-height:435px; aspect-ratio:1.48 }
+.landscape { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
+.demo { margin-left:10%; width:66%; max-width:425px; font-size:16px }
+.search,.result { background:var(--paper); box-shadow:var(--shadow); color:var(--ink) }
+.search { display:flex; align-items:center; height:52px; gap:4px; padding:3px 8px; border-radius:30px }
+.search:focus-within { box-shadow:0 0 0 2px var(--ink),var(--shadow) }
+.search input { flex:1; min-width:0; outline:none; font-weight:520; font-size:18px }
+.icon { flex:none; justify-content:center; width:44px; height:44px; border-radius:50% }
+.icon:hover { background:var(--key) }
+.icon svg { width:22px; height:22px }
+.icon.clear svg { width:19px; color:var(--muted) }
+.result { margin-top:8px; border-radius:21px; padding:17px 21px 20px; min-height:210px; position:relative }
+.wordline { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 12px; padding-right:34px }
+#term { font:650 27px/1.5 "Segoe UI",var(--sans); letter-spacing:-.6px; overflow-wrap:anywhere }
+#sound { font:16px "Segoe UI",sans-serif; color:var(--muted) }
+.star { position:absolute; top:14px; right:10px }
+.star[aria-pressed=true] svg { fill:currentColor }
+.sense { margin-top:5px; color:var(--ink); font-size:17px; line-height:1.65 }
+#part { color:var(--muted); margin-right:10px; font-family:"Segoe UI",var(--sans) }
+#part:empty { margin:0 }
+.usage { margin-top:14px; padding-top:12px; border-top:1px solid var(--rule); font-size:15px; line-height:1.65 }
+.usage p { font-size:14px; color:var(--muted); margin-top:2px }
+.demo-nav { justify-content:center; gap:clamp(15px,2vw,32px); color:var(--muted); padding-top:13px; font-size:14px }
+.demo-nav button { min-height:40px; font-weight:530; position:relative }
+.demo-nav button[aria-pressed=true] { color:var(--ink) }
+.demo-nav button[aria-pressed=true]::after { content:""; height:2px; background:currentColor; position:absolute; inset:auto 0 1px }
+.demo-nav span { font-size:13px; padding-right:16px; border-right:1px solid var(--rule); line-height:1.2 }
+.sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%) }
+.story { background:var(--wash) }
+.reading { padding:82px 0; display:grid; gap:9%; grid-template-columns:51fr 40fr; align-items:center }
+.reading h2 { margin-bottom:19px }
+.reading p + p { margin-top:12px }
+blockquote { font-family:Georgia,"Times New Roman",serif; font-size:clamp(30px,3vw,45px); line-height:1.38; letter-spacing:-.025em; text-wrap:balance }
+blockquote button { letter-spacing:inherit; padding:0 .08em; border-radius:4px; line-height:1.17; background:var(--mark) }
+blockquote button:hover { text-decoration:underline; text-underline-offset:5px }
+.translation { font-size:16px; margin-top:12px }
+.gloss { position:relative; margin-top:26px; padding:17px 64px 17px 20px; max-width:365px; background:var(--paper); box-shadow:var(--shadow); border-radius:15px; line-height:1.5 }
+.gloss[hidden] { display:block !important; visibility:hidden }
+.gloss-slot { position:relative }
+.gloss-slot .hint { position:absolute; inset:0; display:none; align-items:center; color:var(--muted); font-size:14px }
+.gloss[hidden] + .hint { display:flex }
+.gloss strong { font-size:18px }
+.gloss p { font-size:15px; margin-top:4px }
+.gloss .star { top:50%; transform:translateY(-50%); right:14px }
+.split { display:grid; grid-template-columns:34fr 62fr; gap:4%; padding-block:76px }
+.split + .split,footer { border-top:1px solid var(--rule) }
+.list article { display:grid; grid-template-columns:32px 1fr; gap:18px }
+.list article + article { border-top:1px solid var(--rule); margin-top:28px; padding-top:28px }
+.list article > svg { width:27px; height:27px; stroke-width:1.55 }
+.list article p { margin-top:8px; max-width:38em }
+.more-inline,.list p a,details a { color:var(--blue); text-decoration:underline; text-underline-offset:4px }
+details { border-bottom:1px solid var(--rule) }
+summary { font-weight:600; font-size:18px; display:flex; justify-content:space-between; gap:20px; align-items:center; list-style:none; padding-block:19px }
+summary::-webkit-details-marker { display:none }
+summary svg { transition:transform .18s }
+details[open] summary svg { transform:rotate(45deg) }
+details:first-child summary { padding-top:4px }
+details p { padding:0 32px 20px 0 }
+footer { min-height:100px; font-size:14px; color:var(--muted) }
+footer nav { font-size:14px; gap:22px }
+@media(max-width:1050px) {
+  .wrap { width:91% }
+  .hero { grid-template-columns:40fr 57fr; padding-block:45px }
+  .scene { min-height:390px }
+  .demo { margin-left:7%; width:72% }
+  .result { padding:14px 17px; min-height:200px }
+  .actions { gap:15px }
+  .cta { font-size:16px; padding:13px 18px }
+  .reading { gap:6% }
 }
+@media(max-width:850px) {
+  .wrap { width:min(89%,655px) }
+  .hero,.reading,.split { grid-template-columns:1fr; gap:34px; padding-block:46px }
+  .intro { padding:0 }
+  h1 { font-size:clamp(43px,7.8vw,58px) }
+  h1 br { display:none }
+  .lead { margin:17px 0 23px; max-width:31em }
+  .reading figure { order:2 }
+  .demo { margin-left:10%; width:66% }
+  .scene { min-height:370px }
+  .split .more { margin-top:10px }
+  header { min-height:75px }
+  nav { gap:22px }
+}
+@media(max-width:600px) {
+  .brand { font-size:21px; gap:7px }
+  .logo { width:31px; height:31px }
+  header { min-height:68px }
+  nav { gap:17px; font-size:14px }
+  .secondary,.github span { display:none }
+  .github svg { width:22px; height:22px }
+  .hero { padding-block:33px 36px; gap:26px }
+  h1 br { display:block }
+  h1 { font-size:clamp(41px,10.8vw,54px); line-height:1.21 }
+  .lead { margin:17px 0 20px; line-height:1.8 }
+  .meta { font-size:12px; margin-top:10px }
+  .actions { gap:19px; font-size:14px }
+  .cta { padding:11px 16px; gap:10px; font-size:16px }
+  .scene { min-height:336px; aspect-ratio:auto; border-radius:14px; padding:35px 0 }
+  .demo { margin:0 auto; width:86% }
+  .demo-nav { gap:21px; padding-top:9px }
+  .demo-nav span { display:none }
+  .search { height:47px; padding:1px 5px }
+  .result { min-height:180px; padding:13px 16px 15px; border-radius:17px }
+  #term { font-size:23px }
+  #sound,.usage { font-size:14px }
+  .sense { font-size:16px }
+  .usage { margin-top:11px; padding-top:10px }
+  .reading,.split { gap:26px; padding-block:42px }
+  .list article { grid-template-columns:23px 1fr; gap:14px }
+  .list article > svg { width:23px; height:23px }
+  .list article + article { padding-top:22px; margin-top:22px }
+  summary { font-size:17px }
+  footer { flex-wrap:wrap; padding-block:24px }
+  footer nav { gap:15px }
+}
+@media(max-width:370px) {
+  .wrap { width:90% }
+  .actions { gap:14px }
+  .cta { font-size:14px; padding:11px 12px }
+  .meta { font-size:11px }
+  .meta span + span:not(:empty)::before { padding-inline:5px }
+  .demo { width:90% }
+  .demo-nav { gap:16px }
+  .demo-nav button { font-size:13px }
+  .wordline { gap:0 7px; padding-right:30px }
+  #term { font-size:21px }
+  #sound { font-size:13px }
+  footer { flex-direction:column; justify-content:center }
+}
+@media(prefers-reduced-motion:reduce) { * { transition:none !important } }
 </style>
 </head>
 <body>
-<svg style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="lens" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol></svg>
-<header><a class="brand" href="./"><img class="logo" src="./quickdict.svg" alt="">QuickDict</a>
-<nav><a href="./docs/">使用文档</a><a href="https://github.com/miyabizzz/QuickDict">GitHub ↗</a></nav></header>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.6 7.2.9-5.3 5 1.4 7.2-6.4-3.5-6.4 3.5L7 14.5l-5.3-5 7.2-.9Z"/></symbol>
+</svg>
+<header class="row wrap">
+  <a class="brand" href="./"><img class="logo" src="./quickdict.svg" alt="">QuickDict</a>
+  <nav aria-label="主导航">
+    <a class="secondary" href="#start">快速上手</a>
+    <a href="./docs/">使用文档</a>
+    <a class="link github" href="https://github.com/miyabizzz/QuickDict" aria-label="GitHub 仓库"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none" aria-hidden="true"><path d="M12 .6C5.6.6.5 5.7.5 12c0 5 3.3 9.3 7.9 10.9.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.3-3.9-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.8-1.5C7.5 16.8 4.8 15.8 4.8 11.4c0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.1-1.2 3.1-1.2.7 1.6.3 2.8.2 3.1.7.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.2 5.7.4.4.8 1.1.8 2.2v3c0 .3.2.7.8.6a11.5 11.5 0 0 0-4-22.3Z"/></svg><span>GitHub</span></a>
+  </nav>
+</header>
 <main>
-<section class="hero">
-<div>
-<div class="version">QuickDict<span id="version"></span>　·　Windows 版</div>
-<h1>随手查词，<br><em>不用切换窗口。</em></h1>
-<p class="lead">选中英文，按 <kbd>Alt</kbd> + <kbd>P</kbd> 再回车，就能在原文旁看释义。点一下悬浮按钮，触屏也能查。</p>
-<div class="actions"><a class="download" href="https://github.com/miyabizzz/QuickDict/releases/latest"><svg viewBox="0 0 20 20" aria-hidden="true" style="fill:currentColor;stroke:none"><path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg><span id="download-label">查看最新发布 ↗</span></a><a href="https://github.com/miyabizzz/QuickDict/releases">版本记录 ↗</a></div>
-<small><span data-spec="windows">Windows</span>　·　便携 ZIP<span id="size"></span></small>
-</div>
-<div class="scene" aria-label="功能示例">
-<canvas width="1260" height="980" aria-hidden="true"></canvas>
-<div class="demo" aria-live="polite">
-<div class="bar"><svg aria-hidden="true"><use href="#lens"/></svg><span id="query">horizon</span><kbd>↵</kbd></div>
-<div class="result"><strong>horizon</strong><p>/həˈraɪzən/</p><b>n.</b>地平线；眼界，视野</div></div>
-<div class="tabs" role="group" aria-label="切换演示"><button aria-pressed="true">英文查词</button><button aria-pressed="false">中文反查</button><button aria-pressed="false">整句翻译</button></div>
-</div>
-</section><section id="features" aria-label="主要功能">
-<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
-<h2><span data-spec="dictionary">丰富</span>词条，离线可查</h2><p>内置 ECDICT 词库。拼错字母有纠错提示，想不起英文时，也能输入中文反查。</p></article>
-<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13M8 2v3m4 0Q11 14 3 17M5 9q2 4 6 6m1 7 5-13 5 13m-8-4h6"/></svg>
-<h2>中英互译，离线或在线</h2><p>安装离线组件后，断网也能翻译整句。配置在线翻译后，按回车就能切换译文。</p></article>
-<article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
-<h2>轻点朗读，随听随查</h2><p>点一下喇叭，听单词或英文整句。默认使用 Windows 离线语音，也可选装 Edge 在线语音。</p></article>
-</section>
-<section class="reading" aria-label="收藏与阅读">
-<div><h2>查过的词，随时回来复习</h2><p>点星标收藏生词，用英文或中文释义找回来。听发音、读双语例句，再顺着近义词和反义词继续查。</p><a href="./docs/guide/favorites.html">使用单词收藏夹 →</a></div>
-<div><h2>读长文时，遇到生词直接点</h2><p>对照原文和译文，点英文单词就能查看释义并收藏。临时切到其他窗口，<span data-spec="resume">短时间</span>内回来还能接着读。</p><a href="./docs/guide/offline.html#reading">了解双语对照 →</a></div>
-</section>
-<section id="start"><h2>快速上手</h2>
-<details><summary>下载后如何运行？</summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 <span data-spec="windows">Windows</span> 和 <span data-spec="framework">.NET Framework</span>。首次启动后，屏幕左下角会出现悬浮按钮。</p></details>
-<details><summary>如何在阅读时查词？</summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。</p></details>
-<details><summary>怎样离线翻译整句？</summary><p>从系统托盘打开 QuickDict 设置，在「翻译 → 离线翻译引擎」安装并选择 OPUS-MT 或 Hy 1.5，将默认翻译模式设为「离线」。之后输入句子，按 Ctrl + Enter 直接翻译。在线翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。</p></details>
-</section>
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="intro">
+      <h1 id="title">查个词，<br>接着往下读。</h1>
+      <p class="lead">QuickDict 是一款 Windows 离线词典。选中英文，按 <kbd>Alt</kbd> + <kbd>P</kbd> 再回车，原地看释义。按 <kbd>Esc</kbd> 收起，继续读刚才那一行。</p>
+      <div class="actions">
+        <a class="cta download" href="https://github.com/miyabizzz/QuickDict/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M0 0h9.3v9.3H0zM10.7 0H20v9.3h-9.3zM0 10.7h9.3V20H0zM10.7 10.7H20V20h-9.3z"/></svg>
+          <span id="download-label">下载 Windows 版</span>
+        </a>
+        <a class="link" href="https://github.com/miyabizzz/QuickDict/releases">版本记录<svg aria-hidden="true"><use href="#up"/></svg></a>
+      </div>
+      <p class="meta"><span data-spec="windows">Windows 10 / 11 x64</span><span>便携 ZIP</span><span id="version"></span><span id="size"></span></p>
+    </div>
+    <figure aria-label="查词互动示例">
+      <div class="scene">
+        <canvas class="landscape" width="1440" height="1000" aria-hidden="true"></canvas>
+        <div class="demo">
+          <form class="search" role="search" aria-label="试查示例词条">
+            <button class="icon" aria-label="查词" title="查词"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.3" cy="10.3" r="7.6"/><path d="m16 16 5 5"/></svg></button>
+            <input id="query" aria-label="输入英文或中文试查" aria-describedby="demo-note" value="horizon" placeholder="输入单词试试" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" enterkeyhint="search">
+            <button class="icon clear" type="button" aria-label="清空输入" title="清空"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+          </form>
+          <div class="result">
+            <div aria-live="polite" aria-atomic="true">
+              <div class="wordline"><strong id="term" lang="en">horizon</strong><span id="sound">/həˈraɪzən/</span></div>
+              <div class="sense"><span id="part">n.</span><span id="meaning">地平线，眼界</span></div>
+              <div class="usage"><span id="example" lang="en">The sun rose over the horizon.</span><p id="translated">太阳从地平线上升起。</p></div>
+            </div>
+            <button class="icon star" type="button" aria-label="收藏 horizon" aria-pressed="false" data-word="horizon"><svg aria-hidden="true"><use href="#star"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <figcaption class="demo-nav" role="group" aria-label="切换查词示例">
+        <span id="demo-note">试查示例词</span>
+        <button type="button" aria-pressed="true">英文查词</button>
+        <button type="button" aria-pressed="false">中文反查</button>
+        <button type="button" aria-pressed="false">整句翻译</button>
+      </figcaption>
+    </figure>
+  </section>
+  <section class="story" id="features" aria-labelledby="reading">
+    <div class="reading wrap">
+      <figure>
+        <blockquote lang="en">I <button type="button" id="phrase" aria-controls="definition" aria-expanded="true">look forward to</button> seeing you again.</blockquote>
+        <p class="translation">我期待着再次见到你。</p>
+        <div class="gloss-slot">
+        <div class="gloss" id="definition">
+          <strong lang="en">look forward to</strong><p>期望，盼望</p>
+          <button class="icon star" type="button" aria-label="收藏 look forward to" aria-pressed="false" data-word="look forward to"><svg aria-hidden="true"><use href="#star"/></svg></button>
+        </div>
+        <p class="hint">点一下高亮的短语，查看释义。</p>
+        </div>
+      </figure>
+      <div>
+        <h2 id="reading">点一个词，读懂整个短语</h2>
+        <p>在即时翻译里，点一下句中的 <span lang="en">forward</span>，就能看到 <span lang="en">look forward to</span> 的意思。点星标，整条短语就进了<a class="more-inline" href="./docs/guide/favorites.html">收藏夹</a>。</p>
+        <p>长文可以逐段对照阅读。临时切换窗口，<span data-spec="resume">短时间</span>内回来还能接着读。</p>
+        <a class="link more" href="./docs/guide/offline.html#reading">双语对照与短语点查<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+    </div>
+  </section>
+  <section class="split wrap" aria-labelledby="tools">
+    <div><h2 id="tools">从一个词到一整段</h2>
+      <a class="link more" href="./docs/">阅读使用文档<svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="list">
+      <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>
+        <div><h3>离线查词，也能用中文反查</h3><p>内置 ECDICT 词库，收录<span data-spec="dictionary">丰富的</span>词条。拼错字母有纠错提示。想不起英文时，试试输入「雨伞」。还可以用中文释义在<a href="./docs/guide/favorites.html">收藏夹</a>里找回生词，读双语例句、查近反义词。</p></div>
+      </article>
+      <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 9V7h8v2m-4-2v10m-2 0h4"/></svg>
+        <div><h3>选不中的字，框起来查</h3><p>图片、扫描件或视频字幕，按 <kbd>Alt</kbd> + <kbd>O</kbd> 即可<a href="./docs/guide/ocr.html">框选识别</a>。触屏上长按悬浮按钮也能开始。识别在本机完成，先核对文字，再提交翻译。</p></div>
+      </article>
+      <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h12M8 2v3m3 0Q10 14 3 17M5 9q2 4 6 6m1 7 5-13 5 13m-8-4h6"/></svg>
+        <div><h3>整句翻译，自己选用哪种方式</h3><p>装好<a href="./docs/guide/engines.html">离线引擎</a>后，断网也能中英互译。也可以连接自己的<a href="./docs/guide/ai.html">在线翻译服务</a>。两种方式都可用时，等译文出现再按回车，就能切换对照。</p></div>
+      </article>
+      <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        <div><h3>听单词、短语和英文整句</h3><p>点喇叭即可听发音。默认使用 Windows 离线语音，也可选装 <a href="./docs/guide/voice.html">Edge 在线语音</a>。</p></div>
+      </article>
+    </div>
+  </section>
+  <section id="start" class="split wrap" aria-labelledby="getting-started">
+    <div><h2 id="getting-started">快速上手</h2><a class="link more" href="./docs/faq.html">更多常见问题<svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
+    <div>
+      <details><summary>下载后如何运行？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 <span data-spec="windows">Windows</span> 和 <span data-spec="framework">.NET Framework</span>。首次启动后，屏幕左下角会出现悬浮按钮。<a href="./docs/guide/start.html">查看安装说明</a></p></details>
+      <details><summary>如何在阅读时查词？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。<a href="./docs/guide/window.html#更换全局快捷键">更换快捷键</a></p></details>
+      <details><summary>怎样离线翻译整句？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>从系统托盘打开 QuickDict 设置，在「翻译 → 离线翻译引擎」安装并选择 OPUS-MT 或 Hy 1.5，将默认翻译模式设为「离线」。之后输入句子，按 Ctrl + Enter 直接翻译。在线翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。<a href="./docs/privacy.html#online">了解数据与隐私</a></p></details>
+    </div>
+  </section>
 </main>
-<footer><span>QuickDict · Windows</span><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></footer>
+<footer class="row wrap">
+  <span>QuickDict · Windows</span>
+  <nav aria-label="页脚"><a href="./docs/privacy.html">数据与隐私</a><a href="https://github.com/miyabizzz/QuickDict/issues">反馈问题 ↗</a></nav>
+</footer>
+<p class="sr" role="status" id="status"></p>
 <script>
-const examples = [
-  ['horizon','horizon','/həˈraɪzən/','n.','地平线；眼界，视野'],
-  ['雨伞','umbrella','/ʌmˈbrelə/','n.','雨伞；保护伞'],
-  ['The sky is clearing.','天渐渐放晴了。','英译中','离线翻译','离线组件']
-];
-const buttons = document.querySelectorAll('button');
-const fields = document.querySelectorAll('#query,.result strong,.result p,.result b');
-buttons.forEach((button,i) => button.onclick = () => {
-  buttons.forEach(other => other.setAttribute('aria-pressed',String(other===button)));
-  fields.forEach((field,j) => field.textContent = examples[i][j]);
-  document.querySelector('.result').lastChild.textContent = examples[i][4];
-});
-
-// Paint a fixed alpine landscape once, without remote assets.
-const ctx = document.querySelector('canvas').getContext('2d');
-ctx.scale(2,2);
-let seed = 77;
-function rand(){seed = seed*16807%2147483647; return seed/2147483647}
-const glow = ctx.createRadialGradient(484,86,26,484,86,170);
-glow.addColorStop(0,'#fffde9');glow.addColorStop(.013,'#fff9d788');glow.addColorStop(1,'#ffeed100');
-ctx.fillStyle=glow;ctx.fillRect(0,0,630,490);
-function ridge(color,base,slope,phase,height){
-  ctx.fillStyle=color;
-  let noise=0;
-  for(let x=0;x<631;x++){
-    noise=noise*.93+rand()*3-1.5;
-    const y=base+slope*(x-315)+Math.sin(x/77+phase)*24+Math.cos(x/26+phase)*6+noise;
-    ctx.fillRect(x,y,1,490-y);
-    if(height && rand()<.24){
-      const h=height*(.2+rand()*.8);
-      for(let j=1;j<=h;j++){
-        const w=j*(.08+rand()*.14);
-        ctx.fillRect(x-w,y-h+j,2*w,2);
-      }
-    }
+// A small coastal print drawn once at double resolution. No external images.
+function paintCoast(canvas) {
+  const c = canvas.getContext('2d')
+  if (!c) return
+  c.scale(2, 2)
+  let seed = 41
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  function paint(color, path) {
+    c.fillStyle = color
+    c.fill(new Path2D(path))
   }
+  function line(color, width, path) {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke(new Path2D(path))
+  }
+  const sky = c.createLinearGradient(0,0,0,296)
+  sky.addColorStop(0,'#8ab8d7')
+  sky.addColorStop(1,'#f8ebca')
+  c.fillStyle = sky
+  c.fillRect(0,0,720,300)
+  c.fillStyle = '#fff0ba'
+  c.beginPath()
+  c.arc(574,101,48,0,Math.PI*2)
+  c.fill()
+  paint('#fff6dfce','M0 88Q60 85 124 65Q168 57 208 61Q263 53 319 54L232 61L203 68L120 73L83 82L0 97ZM433 142L502 136L580 135L615 128L706 122L671 129L720 127V131L610 138L565 140ZM0 150L96 138L178 143L108 144L0 154Z')
+  for (const [x,y,s] of [[369,59,1.05],[412,78,.76],[443,48,.62],[648,165,.57]]) {
+    c.save()
+    c.translate(x,y)
+    c.scale(s,s)
+    paint('#364e59','M-18 -5Q-6 -6 0 1Q8 -6 19 -4Q9 -4 0 5Q-7 -3 -18 -5')
+    c.restore()
+  }
+  paint('#adbfc1','M0 186L60 204L92 196L152 224L314 226L420 207L510 243L555 234L584 222L606 225L640 207L659 204L689 184L720 165V303H0Z')
+  paint('#779cae','M0 198L37 210L58 224L151 250L295 261L353 237L460 262L545 256L603 243L638 235L663 220L702 212L720 207V300H0Z')
+  paint('#517b94','M0 223L20 228L34 242L38 247L62 250L89 264L232 277L390 291L554 273L600 262L621 259L652 241L668 242L694 224L720 219V297H0Z')
+  const sea = c.createLinearGradient(0,287,0,500)
+  sea.addColorStop(0,'#7db4c1')
+  sea.addColorStop(.58,'#447f9c')
+  sea.addColorStop(1,'#164665')
+  c.fillStyle = sea
+  c.fillRect(0,287,720,213)
+  for (let i=0;i<1550;i++) {
+    const x=random()*720, y=287+random()*215
+    const beam=Math.abs(x-570)<(y-259)*random()*.6
+    c.fillStyle=beam?'#ffefbeae':random()>.45?'#f8f4dd59':'#1849634a'
+    c.fillRect(x,y,random()*21+1,random()*1.4+.2)
+  }
+  function boat(x,y,s) {
+    c.save()
+    c.translate(x,y)
+    c.scale(s,s)
+    paint('#fff5dc','M0 -53L-22 -4L0 -4ZM3 -43L16 -8L3 -4Z')
+    paint('#243d50','M-25 0H19L10 6H-20Z')
+    line('#344b52',1,'M1 0V-55')
+    line('#fff6dc',1.5,'M-23 8H18M-12 12H3')
+    c.restore()
+  }
+  boat(285,445,.78)
+  boat(365,430,.42)
+  // Lighthouse and cottages above a rocky headland.
+  paint('#e9e3d2','M600 298L608 219H625L636 300Z')
+  paint('#98a9ab','M618 220H625L636 300H623Z')
+  paint('#b94d31','M605 249L607 230H627L630 249Z')
+  paint('#243b48','M603 221V216H630V221ZM605 204L616 194L628 204ZM613 270V260H617V270Z')
+  paint('#fcd47e','M609 204H624V215H609Z')
+  line('#253b45',2,'M616 195V188M609 203V216H624V203M616 204V215M601 217V211H632V217')
+  paint('#f6e6c7','M647 299V274L661 261L675 274V300H717V264L704 255L689 269V300Z')
+  paint('#99442c','M643 275L659 258H679L692 275H675L659 265L648 275ZM684 269L703 251L720 255V268L703 257L690 269Z')
+  paint('#39464b','M656 289V277H662V289M696 277H702V284H696Z')
+  paint('#6d7853','M544 322L554 310L592 298L614 283L627 287L650 283L672 291L690 280L720 273V343Z')
+  paint('#354f48','M493 365L519 352L535 332L547 315L579 311L615 288L637 298L667 292L703 283L720 284V394Z')
+  paint('#253f49','M462 402L477 392L506 386L514 356L540 344L546 328L564 331L601 306L617 321L650 304L668 314L709 294L720 299V445Z')
+  paint('#597073','M480 394L513 357L541 343L526 371L547 360L517 389ZM536 360L558 331L600 306L572 338L579 343ZM622 344L650 304L632 337L642 348Z')
+  paint('#152f3e','M400 500L407 481L433 475L451 447L500 429L545 391L577 374L597 354L631 358L659 336L690 326L720 318V500ZM0 500V382L38 410L70 407L139 458L188 464L232 500Z')
+  paint('#425e53','M421 500Q507 467 557 420T720 352V500ZM0 500V409Q21 429 64 433L167 500Z')
+  for (let i=0;i<1600;i++) {
+    const x=random()*720, y=398+random()*115
+    if (y<Math.min(420+x*.55,720-x*.48)+random()*12) continue
+    const h=2+random()*11
+    line(random()<.41?'#c6ae66':'#94a269',.9,'M'+x+' '+y+'l'+(h*.48)+' -'+h)
+  }
+  const grain=c.getImageData(0,0,canvas.width,canvas.height)
+  for (let i=0;i<grain.data.length;i+=4) {
+    const v=(random()-.5)*20
+    for(let j=i;j<i+3;j++) grain.data[j]+=v
+  }
+  c.putImageData(grain,0,0)
 }
-ridge('#b2d6ed',220,-.25,2,0);
-ridge('#92bfe6',232,.3,4,0);
-ridge('#6c9ed6',312,-.34,5,4);
-ridge('#5088c9',343,.27,1,9);
-ridge('#326bb0',404,-.24,4,21);
-ridge('#1b508d',437,.2,0,37);
-ridge('#103962',494,-.22,4,70);
-ctx.strokeStyle='#385f8f';ctx.lineWidth=1.6;
-for(const [x,y,s] of [[92,90,1],[131,67,.72],[160,82,.54]]){
-  ctx.beginPath();ctx.moveTo(x-11*s,y-4*s);ctx.quadraticCurveTo(x-4*s,y-5*s,x,y);
-  ctx.quadraticCurveTo(x+3*s,y-7*s,x+10*s,y-8*s);ctx.stroke();
+paintCoast(document.querySelector('.landscape'))
+</script>
+<script>
+// Small, local sample from the same dictionary. No search input leaves this page.
+const entries = [
+  ['horizon','həˈraɪzən','n.','地平线，眼界','The sun rose over the horizon.','太阳从地平线上升起。'],
+  ['umbrella','ʌmˈbrelə','n.','伞，雨伞，保护伞','Did you bring an umbrella?','你带伞了吗？'],
+  ['look forward to','lʊk ˈfɔːwəd tuː','短语','期望，盼望','I look forward to seeing you again.','我期待着再次见到你。'],
+  ['forward','ˈfɔːwəd','adj.','向前的，早的'],
+  ['lighthouse','ˈlaɪthaʊs','n.','灯塔'],
+  ['sea','siː','n.','海，海洋'],
+  ['sky','skaɪ','n.','天空，天色'],
+  ['boat','bəʊt','n.','船'],
+  ['sail','seɪl','n.','帆，帆船'],
+  ['sun','sʌn','n.','太阳，日光'],
+  ['sunrise','ˈsʌnraɪz','n.','日出，黎明'],
+  ['sunset','ˈsʌnset','n.','日落'],
+  ['coast','kəʊst','n.','海岸'],
+  ['star','stɑː','n.','星，恒星'],
+  ['cloud','klaʊd','n.','云，阴暗'],
+  ['wave','weɪv','n.','波，波浪'],
+  ['blue','bluː','n.','蓝色'],
+  ['breeze','briːz','n.','微风'],
+  ['rain','reɪn','n.','雨，雨天'],
+  ['island','ˈaɪlənd','n.','岛，岛屿'],
+  ['book','bʊk','n.','书，书籍'],
+  ['read','riːd','v.','读，阅读，理解'],
+  ['quick','kwɪk','adj.','快的，迅速的'],
+  ['dictionary','ˈdɪkʃənəri','n.','字典，词典'],
+  ['hello','həˈləʊ','int.','你好，喂'],
+  ['world','wɜːld','n.','世界，地球'],
+  ['apple','ˈæpl','n.','苹果'],
+  ['happy','ˈhæpi','adj.','快乐的，幸福的'],
+  ['ice cream','aɪs kriːm','n.','冰淇淋'],
+  ['love','lʌv','n.','爱，爱情']
+]
+const $ = selector => document.querySelector(selector)
+const query = $('#query')
+const tabs = [...document.querySelectorAll('.demo-nav button')]
+const samples = ['horizon','雨伞','The sky is clearing.']
+const saved = new Set()
+const star = $('.result .star')
+function showStar(button) {
+  const word = button.dataset.word
+  const selected = saved.has(word)
+  button.setAttribute('aria-pressed',String(selected))
+  button.setAttribute('aria-label','收藏 '+word)
+  button.title = selected ? '取消收藏' : '收藏到本页示例'
+}
+document.querySelectorAll('.star').forEach(button => {
+  showStar(button)
+  button.onclick = () => {
+    const word = button.dataset.word
+    if (saved.has(word)) saved.delete(word)
+    else saved.add(word)
+    document.querySelectorAll('.star').forEach(showStar)
+    $('#status').textContent = (saved.has(word)?'本页已收藏 ':'已取消收藏 ')+word
+  }
+})
+function render() {
+  const key = query.value.toLowerCase().trim().replace(/\s+/g,' ')
+  const chinese = /[\u4e00-\u9fff]/.test(key)
+  const sentence = /^the sky is clearing\.?$/.test(key)
+  const item = key && entries.find(e => chinese ? e[3].includes(key) : e[0] === key)
+  const related = key && entries.filter(e => e[0].startsWith(key)).slice(0,3).map(e => e[0])
+  let fields
+  if (sentence) fields = ['天渐渐放晴了。','','','英译中 · 离线翻译示例','The sky is clearing.','桌面端安装离线组件后可翻译整句。']
+  else if (!item) fields = [key?'示例词库里没有这个词':'试着查个词','','','本页仅收录少量示例，完整词库随桌面版提供。',related?.length ? '试试 '+related.join('、') : '试试 horizon、灯塔 或 ice cream','输入后按回车或点放大镜。']
+  else fields = item
+  const [term, sound, part, meaning, example, translation] = fields
+  $('#term').textContent = term
+  $('#term').lang = item?'en':'zh-CN'
+  $('#sound').textContent = sound ? '/'+sound+'/' : ''
+  $('#part').textContent = part
+  $('#meaning').textContent = meaning
+  $('#example').textContent = example || '试试用中文反查，或点星标收藏。'
+  $('#example').lang = (item && example || sentence) ? 'en':'zh-CN'
+  $('#translated').textContent = translation || '示例收藏仅在本页有效。'
+  star.hidden = !item
+  if (item) { star.dataset.word=term; showStar(star) }
+  const active = sentence ? 2 : chinese ? 1 : 0
+  tabs.forEach((tab,i) => tab.setAttribute('aria-pressed',String(i===active)))
+}
+tabs.forEach((tab,i) => tab.onclick=()=>{ query.value=samples[i]; render() })
+$('.search').onsubmit=event=>{ event.preventDefault(); render() }
+$('.clear').onclick=()=>{ query.value=''; render(); query.focus() }
+query.addEventListener('focus',()=>query.select())
+query.addEventListener('input', event => {
+  if (!event.isComposing && !query.value.trim()) render()
+})
+query.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && !event.isComposing) { query.value=''; render() }
+})
+$('#phrase').onclick=()=>{
+  const panel=$('#definition')
+  panel.hidden=!panel.hidden
+  $('#phrase').setAttribute('aria-expanded',String(!panel.hidden))
 }
 </script>
 <script type="module">
@@ -194,11 +519,13 @@ fetch('./docs/product.json', {cache:'no-cache'}).then(r => r.json()).then(data =
   }
 }).catch(() => {})
 latestRelease().then(({version, size, url}) => {
-  if (version) document.querySelector('#version').textContent = ' ' + version
-  if (!size) return
+  if (version) document.querySelector('#version').textContent = 'v' + version
+  if (!size) {
+    document.querySelector('#download-label').textContent = '前往发布页下载 ↗'
+    return
+  }
   document.querySelector('.download').href = url
-  document.querySelector('#download-label').textContent = '下载 Windows 版'
-  document.querySelector('#size').textContent = '　·　' + size
+  document.querySelector('#size').textContent = size
 })
 </script>
 </body>
