@@ -47,10 +47,10 @@ body { background:var(--page); color:var(--ink); font:16px/1.8 var(--sans); -web
 svg { width:1.24em; height:1.24em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
 a,button { color:inherit; text-decoration:none; touch-action:manipulation }
 button,input { font:inherit; background:none; color:inherit; padding:0; border:0 }
-button,summary { cursor:pointer }
+button { cursor:pointer }
 button,a { transition:background .15s, color .15s }
 :focus-visible { outline:3px solid var(--blue); outline-offset:4px }
-a:hover,button:hover,summary:hover { color:var(--blue) }
+a:hover,button:hover { color:var(--blue) }
 p { color:var(--body); text-wrap:pretty }
 h1,h2,h3 { font-weight:680; line-height:1.32; letter-spacing:-.035em }
 h2 { font-size:clamp(27px,2.7vw,38px) }
@@ -123,20 +123,12 @@ blockquote button:hover { text-decoration:underline; text-underline-offset:5px }
 .gloss p { font-size:15px; margin-top:4px }
 .gloss .star { top:50%; transform:translateY(-50%); right:14px }
 .split { display:grid; grid-template-columns:34fr 62fr; gap:4%; padding-block:76px }
-.split + .split,footer { border-top:1px solid var(--rule) }
 .list article { display:grid; grid-template-columns:32px 1fr; gap:18px }
 .list article + article { border-top:1px solid var(--rule); margin-top:28px; padding-top:28px }
 .list article > svg { width:27px; height:27px; stroke-width:1.55 }
 .list article p { margin-top:8px; max-width:38em }
-.more-inline,.list p a,details a { color:var(--blue); text-decoration:underline; text-underline-offset:4px }
-details { border-bottom:1px solid var(--rule) }
-summary { font-weight:600; font-size:18px; display:flex; justify-content:space-between; gap:20px; align-items:center; list-style:none; padding-block:19px }
-summary::-webkit-details-marker { display:none }
-summary svg { transition:transform .18s }
-details[open] summary svg { transform:rotate(45deg) }
-details:first-child summary { padding-top:4px }
-details p { padding:0 32px 20px 0 }
-footer { min-height:100px; font-size:14px; color:var(--muted) }
+.more-inline,.list p a { color:var(--blue); text-decoration:underline; text-underline-offset:4px }
+footer { border-top:1px solid var(--rule); min-height:100px; font-size:14px; color:var(--muted) }
 footer nav { font-size:14px; gap:22px }
 @media(max-width:1050px) {
   .wrap { width:91% }
@@ -190,7 +182,6 @@ footer nav { font-size:14px; gap:22px }
   .list article { grid-template-columns:23px 1fr; gap:14px }
   .list article > svg { width:23px; height:23px }
   .list article + article { padding-top:22px; margin-top:22px }
-  summary { font-size:17px }
   footer { flex-wrap:wrap; padding-block:24px }
   footer nav { gap:15px }
 }
@@ -215,7 +206,6 @@ footer nav { font-size:14px; gap:22px }
 <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
   <symbol id="up" viewBox="0 0 24 24"><path d="M5 19 18 6M7 6h11v11"/></symbol>
-  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
   <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.6 7.2.9-5.3 5 1.4 7.2-6.4-3.5-6.4 3.5L7 14.5l-5.3-5 7.2-.9Z"/></symbol>
 </svg>
 <header class="row wrap">
@@ -304,14 +294,6 @@ footer nav { font-size:14px; gap:22px }
       <article><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
         <div><h3>听单词、短语和英文整句</h3><p>点喇叭即可听发音。默认使用 Windows 离线语音，也可选装 <a href="./docs/guide/voice.html">Edge 在线语音</a>。</p></div>
       </article>
-    </div>
-  </section>
-  <section id="start" class="split wrap" aria-labelledby="getting-started">
-    <div><h2 id="getting-started">常见问题</h2><a class="link more" href="./docs/faq.html">查看更多问答<svg aria-hidden="true"><use href="#arrow"/></svg></a></div>
-    <div>
-      <details><summary>下载后如何运行？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>把 ZIP 完整解压到独立文件夹，双击 QuickDict.exe。需要 <span data-spec="windows">Windows</span> 和 <span data-spec="framework">.NET Framework</span>。首次启动后，屏幕左下角会出现悬浮按钮。<a href="./docs/guide/start.html">查看安装说明</a></p></details>
-      <details><summary>如何在阅读时查词？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>在支持划词的应用中选中文字，轻点悬浮按钮或按 Alt + P，再按回车查看释义。也可以直接输入，用 Tab 切换候选词。按 Esc 收起查词栏。<a href="./docs/guide/window.html#更换全局快捷键">更换快捷键</a></p></details>
-      <details><summary>怎样离线翻译整句？<svg aria-hidden="true"><use href="#plus"/></svg></summary><p>从系统托盘打开 QuickDict 设置，在「翻译 → 离线翻译引擎」安装并选择 OPUS-MT 或 Hy 1.5，将默认翻译模式设为「离线」。之后输入句子，按 Ctrl + Enter 直接翻译。在线翻译默认关闭，使用时会把原文和提示词发送给你选择的服务商。<a href="./docs/privacy.html#online">了解数据与隐私</a></p></details>
     </div>
   </section>
 </main>
