@@ -13,12 +13,12 @@ features:
     details: 阅读时选中生词，用 Alt + P 调出查词栏。想不起英文时，试试输入中文描述。
     link: /guide/lookup
     linkText: 查找单词
-  - title: 单词收藏夹
-    details: 点星标留下生词，用中文释义找回单词，听发音、读例句，再顺着近反义词继续查。
+  - title: 收藏夹
+    details: 点星标收藏英文单词和短语，用中文释义找回词条，听发音、读例句。
     link: /guide/favorites
     linkText: 复习收藏
   - title: 长文阅读
-    details: 双语对照时点英文单词查看释义。临时切换窗口后，短时间内可以接着读。
+    details: 对照原文和译文，点英文单词就能查到它所在的短语。临时切换窗口后，短时间内可以接着读。
     link: /guide/offline#reading
     linkText: 阅读与点查
   - title: 截图识别

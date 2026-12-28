@@ -11,7 +11,7 @@
 | 数据 | 文件位置 |
 | --- | --- |
 | 查词历史 | `%LOCALAPPDATA%\QuickDict\recent.txt` |
-| 单词收藏夹 | `%LOCALAPPDATA%\QuickDict\favorites.txt` |
+| 收藏夹（单词和短语） | `%LOCALAPPDATA%\QuickDict\favorites.txt` |
 
 ## 划词和剪贴板建议
 
