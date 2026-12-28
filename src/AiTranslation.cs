@@ -235,21 +235,19 @@ namespace QuickDict {
         AiClient aiClient;
         CancellationTokenSource aiJob;
         string armedText,offlineText;
-        bool queuedAi;
         bool aiAvailable;
         void UpdateAiAvailability() {
             if(aiAvailable==prefs.AiEnabled) return;
             aiAvailable=prefs.AiEnabled;
-            queuedAi=false;
             if(!aiAvailable) {
                 CancelAi();
                 if(showingAi) speaker.Stop();
                 showingAi=false;
             }
-            if(!live || !expanded || translating!=null) return;
+            if(!live || (!expanded && !parked) || translating!=null) return;
             Status("");
             string text=input.Text.Trim();
-            var local=offlineText==text?prefs.LocalResults.Get(text):null;
+            var local=offlineText==text?(UsingHy?prefs.HyResults:prefs.LocalResults).Get(text):null;
             if(local!=null) ShowTranslation(Translated(local,Sentence.Language(text)=="en_zh"));
             else {
                 armedText=offlineText=null;
@@ -261,11 +259,11 @@ namespace QuickDict {
         string aiStreamFinal;
         void ResetAi() {
             armedText=offlineText=null;
-            queuedAi=false;
             showingAi=false;
             CancelAi();
         }
         void CancelAi() {
+            EndTranslationWait(aiJob);
             if(aiTypeTimer!=null) aiTypeTimer.Stop();
             if(aiStreamBody!=null && aiStreamFinal!=null) aiStreamBody.Text=aiStreamFinal;
             aiStreamFinal=null;
@@ -285,17 +283,22 @@ namespace QuickDict {
             aiStreamBody.Text=aiStreamFinal.Substring(0,end);
             if(end==aiStreamFinal.Length) aiTypeTimer.Stop();
         }
+        string AiKey(string text,bool chinese){
+            var opt=prefs.Ai;
+            return new JavaScriptSerializer().Serialize(new[]{opt.Index.ToString(),opt.Address(opt.Index),
+                opt.Models[opt.Index],opt.Prompt,chinese?"zh":"en",text});
+        }
         async void RequestAi(string text,bool retry=false) {
-            if(!prefs.AiEnabled || !live || aiJob!=null || text!=input.Text.Trim() || text!=armedText || !expanded) return;
+            if(!prefs.AiEnabled || !live || aiJob!=null || text!=input.Text.Trim() || text!=armedText || (!expanded && !parked)) return;
             if(!prefs.Ai.Ready) {
                 if(offlineText==null) armedText=null;
                 Status("请在「翻译 → 在线翻译」中配置模型");return;
             }
             int id=++generation;
+            HideTip();
+            var previous=showingAi || offlineText==text?output.Content as TranslationPage:null;
             bool chinese=Sentence.Language(text)=="en_zh";
-            var opt=prefs.Ai;
-            string cacheKey=new JavaScriptSerializer().Serialize(new[]{opt.Index.ToString(),opt.Address(opt.Index),
-                opt.Models[opt.Index],opt.Prompt,chinese?"zh":"en",text});
+            string cacheKey=AiKey(text,chinese);
             string cached=prefs.AiResults.Get(cacheKey);
             if(!retry && cached!=null) {
                 Status("");
@@ -306,27 +309,26 @@ namespace QuickDict {
                 AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate});
             using(var job=new CancellationTokenSource()) {
                 aiJob=job;
-                if(!showingAi && offlineText==null) ShowTranslation(Message("在线翻译中…"));
-                speaker.Stop();
-                Status("在线翻译中…");
-                messageTimer.Stop();
+                speaker.Stop();Status("");
                 try {
-                    var result=await aiClient.Translate(prefs.Ai,text,chinese,job.Token);
-                    if(!prefs.AiEnabled || id!=generation || closed || !expanded || !live || job.IsCancellationRequested) return;
+                    var report=BeginTranslationWait(previous,chinese,true,job);
+                    var result=await RunParts(text,chinese?"en_zh":"zh_en",true,false,retry,job.Token,report);
+                    if(!prefs.AiEnabled || id!=generation || closed || (!expanded && !parked) || !live || job.IsCancellationRequested) return;
                     prefs.AiResults.Put(cacheKey,result);
                     Status("");
                     ShowTranslation(Translated(result,chinese,true));
+                    if(aiStreamBody==null || result.Length>500)return;
                     aiStreamBody.Text="";
                     aiStreamFinal=result;
                     EnsureTypeTimer();
                     aiTypeTimer.Start();
                 } catch(Exception ex) {
-                    if(id==generation && !job.IsCancellationRequested && expanded && !closed) {
-                        if(!showingAi && offlineText==null) {armedText=null;ShowTranslation(ManualActions());}
+                    if(id==generation && !job.IsCancellationRequested && (expanded || parked) && !closed) {
+                        if(previous==null){ResetAi();ShowTranslation(ManualActions());}
                         Status(ex is AiFailure?ex.Message:ex is OperationCanceledException?"在线翻译超时":"在线翻译失败，请检查连接及配置");
                     }
                 } finally {
-                    if(job==aiJob) aiJob=null;
+                    if(job==aiJob){EndTranslationWait(job);aiJob=null;}
                 }
             }
         }

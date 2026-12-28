@@ -44,87 +44,170 @@ namespace QuickDict {
             }
         }
         internal async void StartOcr(bool fromOrb){
+            await CaptureText(fromOrb,CaptureSheet.Pick,ScreenOcr.Read);
+        }
+        async Task CaptureText(bool fromOrb,Func<Bitmap> pick,Func<Bitmap,bool,CancellationToken,string> read){
             if(capturing || closed || pointerDown || !prefs.OcrEnabled || (fromOrb && !OrbOcrEnabled) || Packs.Busy)return;
             capturing=true;
             int ticket=++shortcutEpoch;
             var source=captureCancel=new CancellationTokenSource();
             try{
-                if(expanded)Fold();
-                if(fixedBar!=null && fixedBar.expanded)fixedBar.Fold();
+                var active=expanded?this:fixedBar!=null && fixedBar.expanded?fixedBar:null;
+                if(active!=null)active.ParkAndFold();
+                // Pause expiry during both selection and recognition.
+                var saved=ParkedEditor;
+                if(saved!=null)saved.sessionTimer.Stop();
                 for(int i=0;moving && i<45;i++)await Task.Delay(16,source.Token);
                 if(closed || ticket!=shortcutEpoch || moving)return;
-                var crop=await PickOcrArea(ticket,source.Token,CaptureSheet.Pick);
-                if(crop==null)return;
+                var crop=await PickOcrArea(ticket,source.Token,pick);
+                if(crop==null){
+                    if(saved!=null && saved==active && saved.parked && !closed && ticket==shortcutEpoch)
+                        SummonText(null,fromOrb,true);
+                    return;
+                }
                 using(crop){
                     if(closed || ticket!=shortcutEpoch || !prefs.OcrEnabled || Packs.Busy)return;
                     SummonText(null,fromOrb,true);
-                    var target=!fromOrb && fixedBar!=null && fixedBar.expanded?fixedBar:this;
-                    if(!target.expanded || target.input.Text.Length!=0)return;
+                    var target=fixedBar!=null && fixedBar.expanded?fixedBar:this;
+                    if(!target.expanded || (target!=saved && target.input.Text.Length!=0))return;
                     int before=target.generation;
                     target.Status("正在识别…");
                     bool enhanced=prefs.OcrEnhanced && Packs.Ocr;
                     string text;
                     try{
-                        text=await Task.Run(()=>ScreenOcr.Read(crop,enhanced,source.Token));
+                        text=await Task.Run(()=>read(crop,enhanced,source.Token));
                     }catch(Exception ex){
-                        if(before==target.generation && !source.IsCancellationRequested)
+                        if(!target.closed && target.expanded && before==target.generation && ticket==shortcutEpoch && !source.IsCancellationRequested)
                             target.Status(ex is NotSupportedException?"缺少 Windows 语言包，可改用 RapidOCR":enhanced?"RapidOCR 识别失败，请检查组件":"Windows OCR 识别失败，可改用 RapidOCR");
                         return;
                     }
-                    if(target.closed || !target.expanded || before!=target.generation || target.input.Text.Length!=0 ||
+                    if(target.closed || !target.expanded || before!=target.generation ||
                         ticket!=shortcutEpoch || !prefs.OcrEnabled || source.IsCancellationRequested)return;
-                    bool truncated=text.Length>target.input.MaxLength;
+                    bool truncated=text!=null && text.Length>target.input.MaxLength;
                     if(truncated){
                         int limit=target.input.MaxLength;
                         if(char.IsHighSurrogate(text[limit-1]))--limit;
                         text=text.Substring(0,limit).TrimEnd();
                     }
-                    if(text.Length!=0)target.SummonText(text,false,true);
-                    target.Status(text.Length==0?"未识别到文字":truncated?"内容过长，已截取前 512 个字符":"");
+                    if(String.IsNullOrWhiteSpace(text)){target.Status("未识别到文字");return;}
+                    if(target.live)target.ReturnToLookup();
+                    target.ImportText(text,true,false);
+                    target.Status(truncated?"内容过长，已截取前 12000 个字符":"");
                 }
             }catch(OperationCanceledException){}
             catch(Exception){
-                if(!closed && ticket==shortcutEpoch){Summon();(fixedBar!=null && fixedBar.expanded?fixedBar:this).Status("无法截取该区域");}
-            }finally{source.Dispose();captureCancel=null;capturing=false;}
+                if(!closed && ticket==shortcutEpoch){
+                    SummonText(null,fromOrb,true);
+                    (fixedBar!=null && fixedBar.expanded?fixedBar:this).Status("无法截取该区域");
+                }
+            }finally{
+                source.Dispose();captureCancel=null;capturing=false;
+                var saved=ParkedEditor;
+                if(!closed && saved!=null)saved.StartSessionTimer();
+            }
         }
     }
 
     // Freeze once on the virtual desktop, then select in physical pixels throughout.
-    sealed class CaptureSheet : Forms.Form {
+    sealed partial class CaptureSheet : Forms.Form {
         [DllImport("user32.dll")]static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
         [DllImport("user32.dll")]static extern int GetSystemMetrics(int index);
+        [DllImport("user32.dll")]static extern IntPtr GetMessageExtraInfo();
+        // Windows promotes the primary touch contact to mouse messages. The
+        // signature and touch bit distinguish a finger from a mouse or pen.
+        internal static bool FromTouch(long extra){
+            return (extra & 0xFFFFFF80L)==0xFF515780L;
+        }
         readonly Bitmap frame;
         readonly Rectangle hint;
-        internal static Rectangle HintBounds(Rectangle monitor,Rectangle desktop){
-            return new Rectangle(monitor.Right-desktop.Left-272,monitor.Bottom-desktop.Top-58,260,46);
-        }
-        internal static Rectangle CancelBounds(Rectangle rect){
-            return new Rectangle(rect.Right-46,rect.Top,46,rect.Height);
-        }
+        readonly Rectangle cancel;
+        Bitmap pill,hoverPill;
+        bool cancelPressed,hover,touchPending;
         Point anchor;
         Rectangle area;
         bool drawing;
-        CaptureSheet(Bitmap pixels,Rectangle bounds){
+        CaptureSheet(Bitmap pixels,Rectangle bounds,Rectangle placement){
             frame=pixels;
-            hint=HintBounds(Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds,bounds);
+            hint=placement;
+            cancel=CaptureHint.CancelBounds(hint);
+            pill=CaptureHint.Render(hint.Size,false);
             AutoScaleMode=Forms.AutoScaleMode.None;
             FormBorderStyle=Forms.FormBorderStyle.None;StartPosition=Forms.FormStartPosition.Manual;
             ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;Cursor=Forms.Cursors.Cross;
             Bounds=bounds;
             Shown+=delegate{Bounds=bounds;Activate();};
-            KeyDown+=delegate(object sender,Forms.KeyEventArgs e){if(e.KeyCode==Forms.Keys.Escape)Close();};
+            KeyDown+=delegate(object sender,Forms.KeyEventArgs e){
+                if(e.KeyCode==Forms.Keys.Escape){e.Handled=true;DialogResult=Forms.DialogResult.Cancel;}
+            };
             Deactivate+=delegate{if(Visible)Close();};
             MouseDown+=delegate(object sender,Forms.MouseEventArgs e){
-                if(e.Button!=Forms.MouseButtons.Left){Close();return;}
-                anchor=e.Location;drawing=Capture=true;
+                if(e.Button!=Forms.MouseButtons.Left){DialogResult=Forms.DialogResult.Cancel;return;}
+                BeginGesture(e.Location,FromTouch(GetMessageExtraInfo().ToInt64()));
+                Capture=true;
             };
-            MouseMove+=delegate(object sender,Forms.MouseEventArgs e){if(drawing)SelectArea(e.Location);};
+            MouseMove+=delegate(object sender,Forms.MouseEventArgs e){
+                MoveGesture(e.Location);
+            };
             MouseUp+=delegate(object sender,Forms.MouseEventArgs e){
-                if(!drawing)return;
-                SelectArea(e.Location);drawing=Capture=false;
-                if(area.Width>=4 && area.Height>=4)DialogResult=Forms.DialogResult.OK;
-                else if(CancelBounds(hint).Contains(anchor) && CancelBounds(hint).Contains(e.Location))Close();
+                if(e.Button!=Forms.MouseButtons.Left)return;
+                var result=EndGesture(e.Location);
+                Capture=false;
+                if(result!=Forms.DialogResult.None)DialogResult=result;
             };
+        }
+        void SetHover(bool hot){
+            if(hover==hot)return;
+            hover=hot;
+            Cursor=hot?Forms.Cursors.Hand:Forms.Cursors.Cross;
+            Invalidate(hint);
+        }
+        void BeginGesture(Point point,bool touch){
+            cancelPressed=cancel.Contains(point);
+            touchPending=touch;
+            drawing=!cancelPressed && !touchPending;
+            anchor=point;
+            area=Rectangle.Empty;
+            SetHover(cancelPressed);
+            Invalidate(hint);
+        }
+        void MoveGesture(Point point){
+            if(touchPending){
+                int tolerance=Math.Max(4,hint.Height/6);
+                if(Math.Abs(point.X-anchor.X)<=tolerance && Math.Abs(point.Y-anchor.Y)<=tolerance)return;
+                touchPending=false;
+                drawing=!cancelPressed;
+            }
+            if(drawing)SelectArea(point);
+            else SetHover(cancel.Contains(point));
+        }
+        Forms.DialogResult EndGesture(Point point){
+            // A quick swipe can reach MouseUp without an intermediate MouseMove.
+            if(touchPending){
+                MoveGesture(point);
+                if(touchPending){
+                    touchPending=cancelPressed=false;
+                    return Forms.DialogResult.Cancel;
+                }
+            }
+            if(cancelPressed){
+                cancelPressed=false;
+                return cancel.Contains(point)?Forms.DialogResult.Cancel:Forms.DialogResult.None;
+            }
+            if(!drawing)return Forms.DialogResult.None;
+            SelectArea(point);
+            drawing=false;
+            if(area.Width>=4 && area.Height>=4)return Forms.DialogResult.OK;
+            area=Rectangle.Empty;
+            SetHover(cancel.Contains(point));
+            Invalidate();
+            return Forms.DialogResult.None;
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing){
+                if(pill!=null){pill.Dispose();pill=null;}
+                if(hoverPill!=null){hoverPill.Dispose();hoverPill=null;}
+            }
+            base.Dispose(disposing);
         }
         void SelectArea(Point point){
             area=Rectangle.Intersect(ClientRectangle,Rectangle.FromLTRB(Math.Min(anchor.X,point.X),Math.Min(anchor.Y,point.Y),
@@ -139,15 +222,8 @@ namespace QuickDict {
                 if(drawing){
                     using(var pen=new Pen(Color.FromArgb(81,169,255),2))g.DrawRectangle(pen,area);
                 }else{
-                    using(var font=new Font("MiSans",16,FontStyle.Regular,GraphicsUnit.Pixel)){
-                        g.FillRectangle(shade,hint);
-                        using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center}){
-                            var cancel=CancelBounds(hint);
-                            var text=new Rectangle(hint.Left,hint.Top,hint.Width-cancel.Width,hint.Height);
-                            g.DrawString("拖动框选文字    Esc 取消",font,Brushes.White,text,format);
-                            g.DrawString("×",font,Brushes.White,cancel,format);
-                        }
-                    }
+                    if(hover && hoverPill==null)hoverPill=CaptureHint.Render(hint.Size,true);
+                    g.DrawImageUnscaled(hover?hoverPill:pill,hint.Location);
                 }
             }
         }
@@ -158,7 +234,9 @@ namespace QuickDict {
                 var screen=new Rectangle(GetSystemMetrics(76),GetSystemMetrics(77),GetSystemMetrics(78),GetSystemMetrics(79));
                 using(var pixels=new Bitmap(screen.Width,screen.Height,PixelFormat.Format32bppArgb)){
                     using(var g=Graphics.FromImage(pixels))g.CopyFromScreen(screen.Location,Point.Empty,screen.Size);
-                    using(var sheet=new CaptureSheet(pixels,screen)){
+                    var cursor=Forms.Cursor.Position;
+                    var work=Forms.Screen.FromPoint(cursor).WorkingArea;
+                    using(var sheet=new CaptureSheet(pixels,screen,CaptureHint.Bounds(work,screen,CaptureHint.Scale(cursor)))){
                         if(sheet.ShowDialog()!=Forms.DialogResult.OK)return null;
                         return pixels.Clone(sheet.area,PixelFormat.Format32bppArgb);
                     }

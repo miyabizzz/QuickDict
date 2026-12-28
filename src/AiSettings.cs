@@ -16,7 +16,7 @@ namespace QuickDict {
             pageHost.Children.Remove(previousPage);
             previousPage=null;
         }
-        void SwitchPage(StackPanel panel) {
+        void SwitchPage(FrameworkElement panel) {
             if(panel==scroll.Content) return;
             EndRecording();
             deferLighting();
@@ -25,6 +25,9 @@ namespace QuickDict {
             double offset=scroll.VerticalOffset;
             ((SettingsScroll)scroll).StopMotion();
             scroll.Content=null;
+            // The update view owns its scrolling area between two fixed rows.
+            scroll.VerticalScrollBarVisibility=panel==updatePage?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden;
+            scroll.PanningMode=panel==updatePage?PanningMode.None:PanningMode.VerticalOnly;
             scroll.Content=panel;
             scroll.ScrollToTop();
             scroll.Background=UI.Base;
@@ -34,19 +37,11 @@ namespace QuickDict {
                 ((panel==offlinePage || panel==ocrPage) && previous==componentPage);
             double width=pageHost.ActualWidth;
             var outgoing=new SettingsScroll {Content=previous,Background=UI.Base,IsHitTestVisible=false,Focusable=false,FocusVisualStyle=null,
-                VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+                VerticalScrollBarVisibility=previous==updatePage?ScrollBarVisibility.Disabled:ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             previousPage=outgoing;
             pageHost.Children.Add(outgoing);
             outgoing.ScrollToVerticalOffset(offset);
-            Panel.SetZIndex(outgoing,back?1:-1);
-            var leaving=new TranslateTransform();
-            var arriving=new TranslateTransform();
-            outgoing.RenderTransform=leaving;
-            scroll.RenderTransform=arriving;
-            UI.Animate(leaving,TranslateTransform.XProperty,0,back?width:-width*.27,310);
-            UI.Animate(arriving,TranslateTransform.XProperty,back?-width*.27:width,0,310);
-            UI.Animate(scroll,OpacityProperty,back?.78:1,1,295);
-            UI.Animate(outgoing,OpacityProperty,1,back?1:.76,310,delegate {
+            UI.SlidePages(outgoing,scroll,width,back,delegate {
                 if(previousPage==outgoing) ClearPrevious();
             });
         }
@@ -66,7 +61,7 @@ namespace QuickDict {
             return row;
         }
         void BuildTranslation(StackPanel page) {
-            page.Children.Add(Label("默认翻译模式"));
+            page.Children.Add(HelpHeading("默认翻译模式","长文阅读与点查",ReadingGuide));
             var mode=new StackPanel();
             bool local=Packs.Offline,ai=prefs.AiEnabled;
             mode.Children.Add(Segments(new[]{"离线","在线"},ai && (!local || prefs.PreferAi)?1:0,

@@ -98,14 +98,17 @@ namespace QuickDict {
                 }
                 var child=worker;
                 using(var timeout=new CancellationTokenSource(30000))
-                using(timeout.Token.Register(delegate {
+                using(var cancel=CancellationTokenSource.CreateLinkedTokenSource(token,timeout.Token))
+                using(cancel.Token.Register(delegate {
                     try {if(!child.HasExited) child.Kill();}
                     catch(InvalidOperationException) {}
                     catch(System.ComponentModel.Win32Exception) {}
                 })) {
                     result=await Task.Run(()=>Exchange(child,text));
                     if(timeout.IsCancellationRequested) throw new TimeoutException();
-                    if(String.IsNullOrWhiteSpace(result)) throw new InvalidDataException();
+                    token.ThrowIfCancellationRequested();
+                    // An empty frame is a word the model cannot translate. EOF is a worker failure.
+                    if(result==null) throw new InvalidDataException();
                 }
             } catch {
                 Release();
@@ -159,26 +162,22 @@ namespace QuickDict {
         CancellationTokenSource translating;
         void CancelTranslation() {
             if(translating==null) return;
+            EndTranslationWait(translating);
             translating.Cancel();
             translating=null;
         }
         void Submit(bool enter=true) {
-            if(composing || !expanded || aiJob!=null) return;
+            // Only a fresh Enter after completion may switch translation modes.
+            if(composing || !expanded || aiJob!=null || translating!=null) return;
             string text=input.Text.Trim();
             if(text.Length==0) {input.Focus();return;}
             if(!live && selection>=0 && selection<choices.Count) {Detail(choices[selection]);return;}
-            if(live && enter && translating==null && (offlineText==text || showingAi)) {
+            if(live && enter && (offlineText==text || showingAi)) {
                 if(prefs.AiEnabled && Packs.Offline) SelectTranslation(!showingAi,false);
                 return;
             }
-            if(armedText==text) {
-                // A second key can arrive before the offline dictionary scan completes.
-                if(enter && prefs.AiEnabled) queuedAi=true;
-                return;
-            }
+            if(armedText==text) return;
             armedText=text;
-            queuedAi=false;
-            if(translating!=null) return;
             if(live) RunLive();else Query(true);
         }
         bool showingAi;
@@ -211,7 +210,11 @@ namespace QuickDict {
             if(ai?!prefs.AiEnabled:!Packs.Offline) return;
             firstSearch=null;
             string text=input.Text.Trim();
-            if(composing || !expanded || !live || text.Length==0 || translating!=null) return;
+            if(composing || !expanded || !live || text.Length==0) return;
+            if(translating!=null) {
+                if(!ai)return;
+                CancelTranslation();
+            }
             if(aiJob!=null) {
                 if(ai) return;
                 CancelAi();
@@ -220,11 +223,11 @@ namespace QuickDict {
             if(!retry && ai==showingAi && (ai || offlineText==text)) return;
             CancelAi();
             speaker.Stop();Status("");
-            armedText=text;queuedAi=false;
+            armedText=text;
             if(ai) RequestAi(text,retry);
             else TranslateSentence(text,Sentence.Language(text),retry);
         }
-        Border EngineChoice(bool? selected,bool slide) {
+        Border EngineChoice(bool? selected,bool slide,TranslationPage page=null) {
             var grid=UI.Columns(52,52);
             if(selected.HasValue) {
                 var mark=UI.Box(UI.Paper,10,null,true);
@@ -240,6 +243,9 @@ namespace QuickDict {
                 bool ai=i==1;
                 var label=UI.Text(ai?"在线":"离线",14,selected==ai?UI.Ink:UI.Muted,selected==ai);
                 label.HorizontalAlignment=HorizontalAlignment.Center;
+                if(page!=null) {
+                    if(ai)page.OnlineLabel=label;else page.OfflineLabel=label;
+                }
                 var b=UI.Button(label,()=>SelectTranslation(ai,false),label.Text,40);
                 if(!ai && !Packs.Offline) {b.IsEnabled=false;b.Opacity=.38;}
                 b.MouseEnter+=delegate {b.Background=System.Windows.Media.Brushes.Transparent;};
@@ -250,99 +256,118 @@ namespace QuickDict {
             box.VerticalAlignment=VerticalAlignment.Center;
             return box;
         }
+        // The rightmost slot switches between retry and stop. Keep both adjacent
+        // actions in the same place even when there is no usable translation.
+        const int RetryColumn=5;
+        Grid TranslationBar(bool draft=false) {
+            return UI.Columns(-1,prefs.AiEnabled?108:draft?72:0,BothOffline?32:0,44,44,44);
+        }
+        static Button ResultAction(string icon,Action click,string label,bool enabled) {
+            var button=UI.ActionIcon(icon,click,label,19);
+            button.IsEnabled=enabled;
+            if(!enabled)button.Opacity=.34;
+            return button;
+        }
+        Button ResultActions(Grid line,string result,bool chinese,bool ai,bool draft=false) {
+            bool hasText=!String.IsNullOrEmpty(result);
+            UI.Add(line,ResultAction(UI.Sound,()=>speaker.SayText(result,false,Status),"朗读译文",hasText && !chinese),3);
+            UI.Add(line,ResultAction(CopyIcon,()=>CopyText(result,"译文"),"复制译文",hasText),4);
+            if(!draft && result==null)return null;
+            var retry=ResultAction("M20 10 A8 8 0 1 0 19.2 16 M20 4 V10 H14",
+                ()=>SelectTranslation(ai,true),"重试",!draft);
+            UI.Add(line,retry,RetryColumn);
+            return retry;
+        }
         UIElement ManualActions() {
+            if(live && sourceMode!=0){
+                parallel=false;
+                UpdateReadingLayout(null);
+            }
             if(!Packs.Offline && !prefs.AiEnabled) {
                 var note=UI.Text("离线翻译引擎未启用。请在「设置 → 翻译 → 离线翻译引擎」中选择引擎，或配置在线翻译。",15,UI.Muted);
                 note.TextWrapping=TextWrapping.Wrap;note.TextTrimming=TextTrimming.None;note.Margin=new Thickness(14,6,14,8);
                 return note;
             }
-            if(!prefs.AiEnabled) {
-                var local=UI.Columns(-1,80,BothOffline?36:0);
-                local.Margin=new Thickness(14,2,12,0);
-                UI.Add(local,UI.Text("按回车或点按翻译",14,UI.Muted));
+            var line=TranslationBar(true);
+            line.Margin=ResultPane.BarMargin;
+            line.VerticalAlignment=VerticalAlignment.Top;
+            UI.Add(line,UI.Text("按回车翻译",14,UI.Muted));
+            if(prefs.AiEnabled)UI.Add(line,EngineChoice(null,false),1);
+            else {
                 var caption=UI.Text("翻译",14,UI.Ink,true);
                 caption.HorizontalAlignment=HorizontalAlignment.Center;
-                UI.Add(local,UI.Button(caption,()=>SelectTranslation(false,false),"翻译",40,UI.Base),1);
-                if(BothOffline)UI.Add(local,OfflineMenu(),2);
-                return local;
+                UI.Add(line,UI.Button(caption,()=>SelectTranslation(false,false),"翻译",40,UI.Base),1);
             }
-            var line=UI.Columns(-1,108,BothOffline?36:12);
-            line.Margin=new Thickness(14,2,0,0);
-            UI.Add(line,UI.Text("选择翻译方式，或按回车",14,UI.Muted));
-            UI.Add(line,EngineChoice(null,false),1);
             if(BothOffline)UI.Add(line,OfflineMenu(),2);
+            ResultActions(line,null,false,false,true);
             return line;
         }
         async void TranslateSentence(string text,string direction,bool retry=false) {
             if(Packs.Busy){armedText=null;Status("组件正在维护");return;}
-            if(!Packs.Offline) {armedText=null;queuedAi=false;ShowTranslation(ManualActions());return;}
+            if(!Packs.Offline) {armedText=null;ShowTranslation(ManualActions());return;}
             int id=++generation;
+            HideTip();
             speaker.Stop();Status("");
             choices.Clear();buttons.Clear();selection=-1;
             bool hy=UsingHy;
             if(!hy && translator==null)translator=new LocalTranslator(prefs.LocalResults);
-            string cached=hy?prefs.HyResults.Get(text):translator.Cached(text);
-            if(retry) Status("正在重新翻译…");
-            else if(cached==null) ShowTranslation(Message(hy?"正在使用 Hy 1.5 翻译…":"正在离线翻译…"));
+            var resultsCache=hy?prefs.HyResults:prefs.LocalResults;
+            string cached=resultsCache.Get(text);
+            var previous=output.Content as TranslationPage;
+            if(previous!=null && previous.Retry==null)previous=null;
             using(var job=new CancellationTokenSource()) {
                 translating=job;
                 try {
-                    string result;
-                    if(hy){
-                        result=!retry && cached!=null?cached:await prefs.Hy.Translate(text,direction,job.Token);
-                        if(!job.IsCancellationRequested)prefs.HyResults.Put(text,result);
-                    }else result=await translator.Translate(text,direction,job.Token,retry);
-                    if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
+                    string result=retry?null:cached;
+                    if(result==null) {
+                        var report=BeginTranslationWait(previous,direction=="en_zh",false,job);
+                        result=await RunParts(text,direction,false,hy,retry,job.Token,report);
+                    }
+                    if(!job.IsCancellationRequested)resultsCache.Put(text,result);
+                    if(!job.IsCancellationRequested && id==generation && (expanded || parked) && !closed) {
                         offlineText=text;
                         Status("");
                         ShowTranslation(Translated(result,direction=="en_zh"));
-                        if(prefs.AiEnabled && queuedAi && armedText==text) {queuedAi=false;RequestAi(text);}
                     }
                 } catch(Exception ex) {
-                    if(!job.IsCancellationRequested && id==generation && expanded && !closed) {
-                        armedText=null;queuedAi=false;
+                    if(!job.IsCancellationRequested && id==generation && (expanded || parked) && !closed) {
                         string error=ex is FileNotFoundException?"请在组件管理中修复离线翻译":
                             ex is TimeoutException?"翻译超时，请尝试较短的句子":"离线翻译失败，请检查翻译组件";
-                        if(retry && offlineText==text) Status(error);
-                        else {showingAi=false;ShowTranslation(ManualActions());Status(error);}
+                        if(previous==null){ResetAi();ShowTranslation(ManualActions());}
+                        Status(error);
                     }
                 } finally {
-                    if(translating==job) translating=null;
+                    if(translating==job){EndTranslationWait(job);translating=null;}
                 }
             }
         }
-        UIElement Translated(string result,bool chinese,bool ai=false) {
-            var block=new StackPanel {Margin=new Thickness(14,0,4,8)};
-            bool missing=result.Length==0;
-            // Only English text is read aloud: source is English when the
-            // result is Chinese; result is English when the source is Chinese.
-            bool readResult=!chinese && !missing;
-            bool slide=showingAi!=ai;
-            showingAi=ai;
-            var widths=new List<double>{-1,prefs.AiEnabled?108:0,BothOffline?32:0,44};
-            if(readResult) widths.Add(44);
-            widths.Add(44);
-            var line=UI.Columns(widths.ToArray());
+        TranslationPage BuildTranslationPage(bool chinese,bool ai,bool slide,string result=null) {
+            var block=new TranslationPage {Margin=new Thickness(14,0,4,8),Translation=result};
+            var line=block.Tools=TranslationBar();
             string caption=chinese?"英语 → 中文":"中文 → 英语";
             if(BothOffline && prefs.AiEnabled && prefs.LookupWidth<430)caption=chinese?"英 → 中":"中 → 英";
-            UI.Add(line,UI.Text(caption,14,UI.Muted));
+            var modeLabel=UI.Text(caption,14,UI.Muted);
+            if(!prefs.AiEnabled)block.OfflineLabel=modeLabel;
+            if(result==null) UI.Add(line,modeLabel);
+            else {
+                var body=result==""?UI.Text("未识别出词义，请检查拼写。",16,UI.Muted):UI.Text(result,18);
+                block.Children.Add(body);
+                ReadingTools(block,body,result,modeLabel);
+                body.Margin=new Thickness(0,0,12,0);
+                body.TextWrapping=TextWrapping.Wrap;
+                body.TextTrimming=TextTrimming.None;
+                body.LineHeight=28;
+                if(ai) aiStreamBody=body;
+            }
             if(BothOffline)UI.Add(line,OfflineMenu(),2);
-            if(prefs.AiEnabled) UI.Add(line,EngineChoice(ai,slide),1);
-            UI.Add(line,UI.ActionIcon("M20 10 A8 8 0 1 0 19.2 16 M20 4 V10 H14",
-                ()=>SelectTranslation(ai,true),"重试",19),3);
-            Action read=()=>speaker.SayText(result,false,Status);
-            int col=4;
-            if(readResult) UI.Add(line,UI.ActionIcon(UI.Sound,read,"朗读译文",19),col++);
-            if(!missing) UI.Add(line,UI.ActionIcon(CopyIcon,()=>CopyText(result,"译文"),"复制译文",19),col++);
-            block.Children.Add(line);
-            var body=missing?UI.Text("未识别出词义，请检查拼写。",16,UI.Muted):UI.Text(result,18);
-            body.Margin=new Thickness(0,0,12,0);
-            body.TextWrapping=TextWrapping.Wrap;
-            body.TextTrimming=TextTrimming.None;
-            body.LineHeight=28;
-            block.Children.Add(body);
-            if(ai) aiStreamBody=body;
+            if(prefs.AiEnabled) UI.Add(line,EngineChoice(ai,slide,block),1);
+            block.Retry=ResultActions(line,result,chinese,ai);
             return block;
+        }
+        UIElement Translated(string result,bool chinese,bool ai=false) {
+            bool slide=showingAi!=ai;
+            showingAi=ai;
+            return BuildTranslationPage(chinese,ai,slide,result);
         }
     }
 }

@@ -51,12 +51,12 @@ namespace QuickDict {
             input.Text="xzzzzz";Tests.Pump(120);
             Tests.Check(!live && !Overflows(input.Text),"short unknown waits for submit");
             Tests.Check(!Overflows("iiiiiiiiiiiiii") && Overflows("WWWWWWWWWWWWWW"),"width, not character count");
-            Tests.Check(HasAction(controls,"复制输入内容") && HasAction(controls,"清空输入"),"input actions");
+            Tests.Check(lookupClear.Visibility==Visibility.Visible && openFavorites.Visibility==Visibility.Collapsed,"input actions");
             input.Text="small robots";Tests.Pump(280);
             Tests.Check(translator==null && !live,"unmatched phrase waits");
             Tests.Render(stage,Width,Height,"short-phrase");
-            Click(clearInput);Tests.Pump(200);
-            Tests.Check(input.Text=="" && listTarget==0 && actions.Visibility==Visibility.Collapsed,"clear word");
+            Click(lookupClear);Tests.Pump(200);
+            Tests.Check(input.Text=="" && listTarget==0 && openFavorites.Visibility==Visibility.Visible && lookupClear.Visibility==Visibility.Collapsed,"clear word shows favorites");
             input.Text="How are you today?";
             Tests.Pump(250);
             Tests.Check(translator==null && listTarget==0 && choices.Count==0,"no automatic translation");
@@ -116,10 +116,10 @@ namespace QuickDict {
             Click(buttons[0]);
             Tests.Check(input.Text=="apple","explicit click accepts English word");
             input.Text="ice cream";TestKey(Key.Enter);TestKey(Key.Enter);WaitForText("ice cream");
-            Tests.Check(live && !showingAi && !queuedAi,"rapid Enter overrides dictionary");
+            Tests.Check(live && !showingAi && aiJob==null,"rapid Enter overrides dictionary");
             Click(returnButton);Tests.Pump(300);
             input.Text="今天是星期五。";TestKey(Key.Enter);TestKey(Key.Enter);
-            Tests.Check(live && !queuedAi && aiJob==null,"double Enter does not send to AI");
+            Tests.Check(live && aiJob==null,"double Enter does not send to AI");
             WaitForText(input.Text);
             Click(returnButton);Tests.Pump(300);
             input.Text="苹果";Tests.Pump(450);Click(search);Tests.Pump(160);
@@ -149,9 +149,9 @@ namespace QuickDict {
                 Tests.Check(live && listTarget==0 && choices.Count==0 && input.Text==text && translated!=null,
                     "original sentence preserved");
                 bool enSource=Sentence.Language(text)=="en_zh";
-                Tests.Check(HasAction(heading,"朗读原文") && (readInput.Visibility==Visibility.Visible)==enSource &&
-                    HasAction(translated,"朗读译文")==!enSource && !HasAction(translated,"AI") &&
-                    !HasAction(translated,"本地") && HasAction(translated,"重试"),"local-only touch controls");
+                Tests.Check(HasAction(heading,"朗读原文") && readInput.Visibility==Visibility.Visible && readInput.IsEnabled==enSource &&
+                    Tests.FindButton(output.Tools,"朗读译文").IsEnabled==!enSource && !HasAction(output.Tools,"AI") &&
+                    !HasAction(output.Tools,"本地") && HasAction(output.Tools,"重试"),"local-only touch controls");
                 TestKey(Key.Enter);
                 Tests.Check(translating==null,"cache hit completes immediately");
                 Tests.Pump(240);
@@ -200,8 +200,8 @@ namespace QuickDict {
                 Tests.Check(Math.Abs((up?y+face.Height:y)-(up?barY+Bar:barY))<.1,"growth direction");
                 Tests.Check(input.CaretIndex==12 && input.Text==original && live && SheetProgress==1 &&
                     output.Content is StackPanel && !IsVisible && output.ScrollableWidth==0,"live without interrupted input");
-                Tests.Check(HasAction(heading,"朗读原文") && !HasAction(output.Content as UIElement,"朗读译文") &&
-                    HasAction(output.Content as UIElement,"复制译文") && heading.IsHitTestVisible && output.IsEnabled,
+                Tests.Check(HasAction(heading,"朗读原文") && !Tests.FindButton(output.Tools,"朗读译文").IsEnabled &&
+                    HasAction(output.Tools,"复制译文") && heading.IsHitTestVisible && output.IsEnabled,
                     "live actions");
                 Tests.Check(readInput.Clip is EllipseGeometry && copyInput.Visibility==Visibility.Visible,
                     "round voice button and live copy visible");
@@ -227,7 +227,7 @@ namespace QuickDict {
                 Tests.Check(input.LineCount>5 && input.ExtentHeight>input.ViewportHeight &&
                     input.ExtentWidth<=input.ViewportWidth+1,"long text wraps and scrolls vertically");
                 Click(clearInput);
-                Tests.Check(input.Text=="" && output.Content==null && live && translating==null,"clear in editor");
+                Tests.Check(input.Text=="" && output.Content==null && !live && expanded && translating==null,"clear returns to lookup");
                 input.Text="Is the station nearby?";Tests.Pump(270);
                 Click(returnButton);Tests.Pump(350);
                 Tests.Render(stage,Width,Height,"return-"+up);

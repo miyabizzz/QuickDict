@@ -31,7 +31,7 @@ namespace QuickDict {
 
     // The transport never opens a socket and never uses the current user's settings.
     sealed class MockAi : HttpMessageHandler {
-        public int Calls;
+        public int Calls,Delay=130;
         public string Body,Url;
         public HttpStatusCode Code=HttpStatusCode.OK;
         public bool Sse=true;
@@ -43,7 +43,7 @@ namespace QuickDict {
             ++Calls;
             Url=req.RequestUri.AbsoluteUri;
             Body=await req.Content.ReadAsStringAsync();
-            await Task.Delay(130,token);
+            await Task.Delay(Delay,token);
             var json=new System.Web.Script.Serialization.JavaScriptSerializer();
             string answer=Answer??Envelope(Body.Contains("译为英语")?"I am happy today.":"模拟译文");
             if(Sse && Body.Contains("\"stream\":true")) {
@@ -63,10 +63,9 @@ namespace QuickDict {
 
     sealed partial class Floating {
         void CheckCaption(bool sheet,string expected) {
-            var body=(StackPanel)(sheet?output.Content:listScroll.Content);
-            var head=(Grid)body.Children[0];
-            Tests.Check(((TextBlock)head.Children[0]).Text==(Sentence.Language(input.Text)=="zh_en"?"中文 → 英语":"英语 → 中文"),
-                "direction only");
+            var head=output.Tools;
+            var caption=head.Children[0] as TextBlock;
+            Tests.Check(caption.Text==(Sentence.Language(input.Text)=="zh_en"?"中文 → 英语":"英语 → 中文"),"direction only");
             Tests.Check(showingAi==(expected=="在线") && HasAction(head,"重试") && HasAction(head,"离线") &&
                 HasAction(head,"在线") && !HasAction(head,"AI 翻译"),"engine selector "+expected);
         }
@@ -110,13 +109,13 @@ namespace QuickDict {
             Tests.Check(live && mock.Calls==0,"first Enter offline");
             TestKey(Key.Enter);SelectTranslation(true,true);RequestAi(input.Text);
             Tests.Pump(180);
-            Tests.Check(mock.Calls==0 && !queuedAi && !HasAction((StackPanel)output.Content,"在线"),"AI disabled with provider configured");
+            Tests.Check(mock.Calls==0 && !HasAction(output.Tools,"在线"),"AI disabled with provider configured");
             prefs.AiTranslation=true;ApplyPreferences();
             CheckCaption(true,"离线");
             TestKey(Key.Enter);TestKey(Key.Enter);
             for(int i=0;i<100 && !showingAi;i++) Tests.Pump(10);
             Tests.Check(showingAi && mock.Calls==1,"AI stream starts");
-            var streaming=(TextBlock)((StackPanel)output.Content).Children[1];
+            var streaming=(TextBlock)((StackPanel)output.Content).Children[0];
             Tests.Check(streaming.Text.Length<"模拟译文".Length,"typewriter reveals progressively");
             for(int i=0;i<100 && streaming.Text!="模拟译文";i++) Tests.Pump(10);
             Tests.Check(mock.Calls==1 && mock.Url==opt.CustomUrl+"/chat/completions" &&
@@ -132,9 +131,13 @@ namespace QuickDict {
             Tests.Check(translating==null && mock.Calls==1,"instant cached local result");
             TestKey(Key.Enter);
             Tests.Check(aiJob==null && mock.Calls==1 && showingAi,"instant cached AI result");
-            input.Text="我今天很开心";TestKey(Key.Enter);TestKey(Key.Enter);
-            WaitForText(input.Text);Tests.Pump(380);
-            Tests.Check(mock.Calls==2 && mock.Body.Contains("译为英语"),"quick double Enter queues after offline");
+            input.Text="我今天很开心";TestKey(Key.Enter);
+            Tests.Check(translating!=null,"offline request in progress");
+            TestKey(Key.Enter);TestKey(Key.Enter);
+            WaitForText(input.Text);Tests.Pump(180);
+            Tests.Check(mock.Calls==1 && !showingAi && aiJob==null,"Enter during offline wait never queues online");
+            TestKey(Key.Enter);Tests.Pump(380);
+            Tests.Check(mock.Calls==2 && mock.Body.Contains("译为英语"),"fresh Enter after completion switches online");
             CheckCaption(true,"在线");
             input.Text="hello";TestKey(Key.Enter);WaitForText(input.Text);
             TestKey(Key.Enter);input.Text="world";Tests.Pump(180);
@@ -156,18 +159,18 @@ namespace QuickDict {
             input.Text="small robots!";Click(search);Click(search);
             WaitForText(input.Text);Tests.Check(mock.Calls==5,"search never triggers AI");
             Tests.Check(live,"search expands translation");
-            var row=(Grid)((StackPanel)output.Content).Children[0];
+            var row=output.Tools;
             Click((Button)((Grid)((Border)row.Children[1]).Child).Children[2]);Tests.Pump(420);
             Tests.Check(mock.Calls==6,"touch AI");
             CheckCaption(true,"在线");
-            row=(Grid)((StackPanel)output.Content).Children[0];
-            Click((Button)row.Children[2]);Tests.Pump(415);
+            row=output.Tools;
+            Click(Tests.FindButton(row,"重试"));Tests.Pump(415);
             Tests.Check(mock.Calls==7 && showingAi,"AI retry bypasses cache");
-            row=(Grid)((StackPanel)output.Content).Children[0];
+            row=output.Tools;
             Click((Button)((Grid)((Border)row.Children[1]).Child).Children[1]);
             CheckCaption(true,"离线");
-            row=(Grid)((StackPanel)output.Content).Children[0];
-            Click((Button)row.Children[2]);
+            row=output.Tools;
+            Click(Tests.FindButton(row,"重试"));
             Tests.Check(translating!=null,"local retry actually runs");
             for(int i=0;i<240 && translating!=null;i++) Tests.Pump(35);
             Tests.Check(translating==null && mock.Calls==7,"local retry finishes");
@@ -180,8 +183,8 @@ namespace QuickDict {
             WaitForText(input.Text);
             Tests.Check(live && !showingAi && mock.Calls==8,"screenshot input opens once, locally");
             var local=output.Content;
-            Tests.Check(((TextBlock)((StackPanel)local).Children[1]).Text.Contains("检查拼写") &&
-                !HasAction((StackPanel)local,"复制译文"),"no language-label guess presented as a translation");
+            Tests.Check(((TextBlock)((StackPanel)local).Children[0]).Text.Contains("检查拼写") &&
+                !Tests.FindButton(output.Tools,"复制译文").IsEnabled,"no language-label guess presented as a translation");
             string chat="It looks like \"rhhtr\" might be a typo or random keystrokes. Could you let me know what you'd like help with?";
             foreach(string bad in new[]{chat,MockAi.Envelope(chat),MockAi.Envelope("您提供的是一串随机字母，请提供需要翻译的原文。"),
                     MockAi.Envelope(null),"{\"translation\":\"部分",MockAi.Envelope("有效译文")+"\nHere is more."}) {
@@ -201,11 +204,11 @@ namespace QuickDict {
             mock.Sse=false;
             mock.Answer=MockAi.Envelope("测试译文");
             TestKey(Key.Enter);Tests.Pump(380);
-            var previousBody=(TextBlock)((StackPanel)output.Content).Children[1];
+            var previousBody=(TextBlock)((StackPanel)output.Content).Children[0];
             Tests.Check(showingAi && previousBody.Text=="测试译文","valid non-stream response after rejection");
             mock.Answer=chat;
             SelectTranslation(true,true);Tests.Pump(300);
-            Tests.Check(showingAi && ((StackPanel)output.Content).Children[1]==previousBody &&
+            Tests.Check(showingAi && ((StackPanel)output.Content).Children[0]==previousBody &&
                 previousBody.Text=="测试译文","bad retry preserves good result");
             int last=mock.Calls;
             TestKey(Key.Enter);TestKey(Key.Enter);
@@ -214,8 +217,8 @@ namespace QuickDict {
             Tests.Check(aiJob!=null,"AI retry active before disabling");
             prefs.AiTranslation=false;ApplyPreferences();Tests.Pump(270);
             Tests.Check(!prefs.AiEnabled && !prefs.AiTranslation,"translation switch disables AI");
-            Tests.Check(!showingAi && aiJob==null && !queuedAi && !HasAction((UIElement)output.Content,"在线") &&
-                !HasAction((UIElement)output.Content,"离线"),"disabled AI cancels retry, hides selectors");
+            Tests.Check(!showingAi && aiJob==null && !HasAction(output.Tools,"在线") &&
+                !HasAction(output.Tools,"离线"),"disabled AI cancels retry, hides selectors");
             int stopped=mock.Calls;
             TestKey(Key.Enter);TestKey(Key.Enter);Tests.Pump(200);
             Tests.Check(mock.Calls==stopped && !showingAi,"no AI after disabling");

@@ -13,7 +13,7 @@ using Forms=System.Windows.Forms;
 
 namespace QuickDict {
     struct Placement {
-        public double Left,Top,Width,Room;
+        public double Left,Top,Width,Room,ReadingLimit,SpaceBelow,SpaceAbove;
         public bool Up, OpensLeft;
         public const double Bar=58, Gap=9, List=272, Pad=19, EdgeGap=21;
         public static double Clamp(double x,double min,double max) {return Math.Max(min,Math.Min(max,x));}
@@ -38,6 +38,9 @@ namespace QuickDict {
             double above=p.Top-area.Top-Pad-Gap,below=area.Bottom-p.Top-Bar-Pad-Gap;
             p.Up=below<List && above>below;
             p.Room=Math.Max(1,Math.Min(List,p.Up?above:below));
+            p.ReadingLimit=Math.Floor(area.Height*.65);
+            p.SpaceAbove=Math.Max(0,above+Gap);
+            p.SpaceBelow=Math.Max(0,below+Gap);
             return p;
         }
         public static Placement Fixed(Rect area,int x,int y,int width=Preferences.DefaultWidth) {
@@ -88,7 +91,9 @@ namespace QuickDict {
         // direction. Moving a layered HWND and rebasing its bitmap in the
         // same frame can briefly show the old bitmap at the new origin.
         double orbX;
-        const double barY=Pad+Placement.List+Placement.Gap,orbY=barY+Bar/2;
+        const double restingBarY=Pad+Placement.List+Placement.Gap;
+        double barY=restingBarY;
+        double orbY {get{return barY+Bar/2;}}
         double scale=1,BarX,restLight,zoom=1;
         double OrbDiameter {get{return prefs.Size/zoom;}}
         bool dragging,expanded,moving,ignore,closed;
@@ -149,7 +154,8 @@ namespace QuickDict {
             Stylus.SetIsPressAndHoldEnabled(orb,false);
             Stylus.SetIsFlicksEnabled(orb,false);
             PreviewKeyDown += OnKey;
-            Deactivated += delegate { if (expanded) Fold(); };
+            sessionTimer.Tick+=delegate {DiscardSession();};
+            Deactivated += delegate { LostWindowFocus(); };
             messageTimer.Tick += delegate {Status("");};
         }
         void PrepareOrb() {
@@ -168,6 +174,7 @@ namespace QuickDict {
             SyncOrb();
         }
         void SyncOrb() {
+            if(!prefs.ShowOrb && !pickingArea)DiscardSession();
             if(!started || closed || pickingArea || prefs.ShowOrb==IsVisible) return;
             if(!prefs.ShowOrb) {
                 ++shortcutEpoch;
@@ -234,6 +241,8 @@ namespace QuickDict {
             return Placement.For(ContentArea(area),new Point(center.X/z,center.Y/z),prefs.LookupWidth,pad);
         }
         void SetStage(Placement placement) {
+            barY=restingBarY;
+            if(!live && targetExtra!=0)ResetReadingSpace();
             orbX=prefs.LookupWidth;
             zoom=prefs.Zoom;
             stage.LayoutTransform=zoom==1?Transform.Identity:new ScaleTransform(zoom,zoom);
@@ -318,7 +327,7 @@ namespace QuickDict {
         void UpdatePin() {
             pinWatch.Stop();
             if(closed) return;
-            Topmost=prefs.AlwaysOnTop;
+            Topmost=pinned || prefs.AlwaysOnTop;
             UpdateOrbActivation();
             if(backdrop!=null) backdrop.SetPinned(Topmost);
             if(!IsVisible || handle==IntPtr.Zero) return;
@@ -433,8 +442,8 @@ namespace QuickDict {
             placeholder=UI.Text("输入英文或中文",18,UI.Muted);
             placeholder.IsHitTestVisible=false;
             input=new TextBox {FontFamily=UI.Font,FontSize=20,Background=Brushes.Transparent,
-                Foreground=UI.Ink,CaretBrush=UI.Ink,SelectionBrush=UI.Muted,
-                BorderThickness=new Thickness(0),Padding=new Thickness(0), MaxLength=512,
+                Foreground=UI.Ink,CaretBrush=UI.Ink,SelectionBrush=UI.Muted,SelectionOpacity=.22,
+                BorderThickness=new Thickness(0),Padding=new Thickness(0,5,0,5), MaxLength=MaxSourceLength,
                 VerticalContentAlignment=VerticalAlignment.Center,VerticalAlignment=VerticalAlignment.Stretch,
                 AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
                 FocusVisualStyle=null,ContextMenu=null};
@@ -455,7 +464,7 @@ namespace QuickDict {
             results.Padding=new Thickness(7,6,7,6);
             listScroll=new ScrollViewer {HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,PanningMode=PanningMode.VerticalOnly,
-                Focusable=false};
+                Focusable=false,FocusVisualStyle=null};
             results.Child=listScroll;
             results.RenderTransform=listOffset;
             results.Visibility=Visibility.Collapsed;
@@ -500,10 +509,11 @@ namespace QuickDict {
             double height=size+(Bar-size)*t;
             double left=(orbX-size/2)*(1-t)+BarX*t-(layout.OpensLeft?extra:0);
             double panel=SheetProgress*t;
-            double growth=panel*(layout.Room+Placement.Gap);
+            double growth=panel*PanelGrowth;
+            double rise=panel*PanelRise;
             double baseHeight=Math.Max(Bar,OrbDiameter)+2*Pad;
             capsule.Height=baseHeight+growth;
-            Canvas.SetTop(capsule,orbY-baseHeight/2-(layout.Up?growth:0));
+            Canvas.SetTop(capsule,orbY-baseHeight/2-rise);
             capsule.CornerRadius=new CornerRadius(Bar/2-6*panel+(1-t)*15);
             capsule.Face=new Rect(left,(baseHeight-height)/2,width,height+growth);
             if(t==0) restLight=GlintPosition();
@@ -529,8 +539,12 @@ namespace QuickDict {
             double inset=ControlInset+52+11;
             centerGrid.Clip=t==1?null:new RectangleGeometry(new Rect(0,0,Math.Max(0,width-2*inset-9),Bar));
             controls.IsHitTestVisible=expanded && progress>.65;
-            DrawEditor(panel,growth);
-            search.IsHitTestVisible=progress>.98 && !live;
+            DrawEditor(panel,growth,rise);
+            // Keep the star one button inside the lens, including spring overshoot.
+            favoriteMotion.X=searchMotion.X-(destination-orbX)-
+                (layout.OpensLeft?controls.Width-2*52-openFavorites.Width:0);
+            openFavorites.Opacity=Ramp(width,160,220);
+            search.IsHitTestVisible=progress>.98 && !live && (!returning || panel<.15);
         }
         static DoubleAnimationUsingKeyFrames Spring(double travel,double peak,double settle) {
             var anim=new DoubleAnimationUsingKeyFrames();
@@ -557,9 +571,9 @@ namespace QuickDict {
                 if (expanded!=(target==1)) return;
                 moving=false;
                 if (!expanded) {
-                    ignore=true;input.Clear();ignore=false;
+                    if(!parked){ignore=true;input.Clear();ignore=false;}
                     controls.Visibility=Visibility.Collapsed;
-                    if (orb.Width!=OrbDiameter || reposition) {reposition=false; PlaceOrb();}
+                    if (orb.Width!=OrbDiameter || reposition || HasReadingSpace) {reposition=false; PlaceOrb();}
                 }
                 orb.IsHitTestVisible=!expanded;
                 if(!expanded && summonPending) {
@@ -621,14 +635,24 @@ namespace QuickDict {
         }
         void OpenBar() {
             if (expanded || moving) return;
+            if((orbWindow??this).started)UI.SyncTheme(prefs.Theme);
             if(IsVisible && Topmost) RaisePinned();
+            ResumeSession();
             expanded=true;
             UpdateOrbActivation();
             DiscardOrbRead();
             StopLighting();
             TiltTo(0);
             if (controls==null) Build();
+            if(live)ReserveReadingSpace();
             ArrangeBar();
+            if(!live && (orbWindow??this).started) {
+                int opening=++homeTicket;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(delegate {
+                    if(homeTicket==opening && expanded && !live && input.Text.Length==0 && !(orbWindow??this).capturing)
+                        LookupHome(ReadPreview());
+                }));
+            }
             controls.Visibility=Visibility.Visible;
             orb.IsHitTestVisible=false;
             if(orbWindow!=null) {
@@ -641,14 +665,17 @@ namespace QuickDict {
         }
         void Fold() {
             if (!expanded) return;
-            expanded=false;++generation;
+            expanded=false;
+            ++homeTicket;ResetTrail();HideTip();
             UpdateOrbActivation();
-            ResetEditor();
+            if(!parked){++generation;ResetEditor();}
             controls.IsHitTestVisible=false;
             speaker.Stop();Status("");HideList();
             choices.Clear();buttons.Clear();selection=-1;
             if(orbWindow!=null) {
                 if(IsVisible) Hide();
+                if(parked)return;
+                ResetReadingSpace();
                 ++listEpoch;results.Visibility=Visibility.Collapsed;listScroll.Content=null;
                 BeginAnimation(SheetProperty,null);
                 input.TextWrapping=TextWrapping.NoWrap;
@@ -704,7 +731,7 @@ namespace QuickDict {
             string text=input.Text.Trim();
             choices.Clear();buttons.Clear();selection=-1;
             Status("");
-            if (text=="") {HideList();return;}
+            if (text=="") {LookupHome(null);return;}
             // Width only affects preview. Both submit actions use the same
             // dictionary match, even for a long phrase or a narrow work area.
             if((!exact && Overflows(input.Text)) || text.IndexOfAny(new[]{'\r','\n'})>=0 ||
@@ -744,7 +771,7 @@ namespace QuickDict {
             t.Margin=new Thickness(14,0,14,0);
             return new Border {Height=RowHeight,Child=t};
         }
-        internal StackPanel Candidates(List<Entry> list) {
+        internal StackPanel Candidates(List<Entry> list,bool history=false) {
             var stack=new StackPanel();
             foreach (var entry in list) {
                 var line=UI.Columns(-1,46);
@@ -755,8 +782,10 @@ namespace QuickDict {
                 UI.Add(pair,word);
                 UI.Add(pair,UI.Text(entry.Correction?"纠错  ·  "+entry.Summary:entry.Summary,15,UI.Muted),1);
                 var b=UI.Button(pair,()=>Detail(entry),entry.Word+" "+entry.Summary,RowHeight);
-                buttons.Add(b);
-                UI.Add(line,b);UI.Add(line,SpeakButton(entry),1);
+                if(history)BindHistoryActions(b,entry.Word);
+                else buttons.Add(b);
+                UI.Add(line,b);
+                if(FavoriteWords.Valid(entry.Word))UI.Add(line,FavoriteButton(entry.Word),1);
                 stack.Children.Add(line);
             }
             return stack;
@@ -766,11 +795,12 @@ namespace QuickDict {
         }
         internal StackPanel Definition(Entry entry) {
             var block=new StackPanel {Margin=new Thickness(14,4,6,10)};
-            var line=UI.Columns(-1,0,0);
+            var line=UI.Columns(-1,0,0,0);
             var title=UI.Text(entry.Word,24,UI.Ink,true);
             title.TextWrapping=TextWrapping.Wrap; UI.Add(line,title);
             UI.Add(line,UI.ActionIcon(CopyIcon,()=>CopyText(entry.Word,"单词"),"复制单词",19),1);
-            UI.Add(line,SpeakButton(entry),2);
+            if(FavoriteWords.Valid(entry.Word))UI.Add(line,FavoriteButton(entry.Word),2);
+            UI.Add(line,SpeakButton(entry),3);
             block.Children.Add(line);
             string pronunciation=Phonetics.Display(entry);
             if(pronunciation.Length>0) {
@@ -785,7 +815,7 @@ namespace QuickDict {
                 jump.Margin=new Thickness(10,0,4,0);
                 UI.Add(jump,UI.Text(entry.Form+"   ·   "+root.Summary,14));
                 UI.Add(jump,UI.Icon("M9 5 L16 12 L9 19",15,UI.Muted),1);
-                var button=UI.Button(jump,()=>Detail(root),"查看原形 "+root.Word,40,UI.Base,10);
+                var button=UI.Button(jump,()=>Follow(root),"查看原形 "+root.Word,40,UI.Base,10);
                 button.Margin=new Thickness(0,0,6,6);block.Children.Add(button);
             }
             if(!String.IsNullOrEmpty(entry.Variants)) {
@@ -812,13 +842,38 @@ namespace QuickDict {
                 try {input.Text=entry.Word;} finally {ignore=false;}
             }
             input.Focus();input.SelectAll();
-            ShowList(Definition(entry));
+            if(prefs.RememberWords && (orbWindow??this).started) recent.Record(entry.Word);
+            currentWord=entry;
+            var page=Definition(entry);
+            if(trail.Count!=0) {
+                var prior=trail.Peek();
+                page.Children.Insert(0,SmallAction("‹  "+prior.Word,()=>Detail(trail.Pop())));
+            }
+            ShowList(page,true);
+            AddStudy(page,entry,generation);
         }
-        void ShowList(UIElement content) {
-            double available=Math.Max(1,layout.Room-14);
+        void ShowList(UIElement content,bool detail=false) {
             content.Measure(new Size(layout.Width-16,double.PositiveInfinity));
-            double next=Math.Min(layout.Room,Math.Ceiling(content.DesiredSize.Height)+15);
-            listScroll.MaxHeight=available;
+            double desired=Math.Ceiling(content.DesiredSize.Height)+16;
+            bool up=layout.Up;
+            double room=layout.Room;
+            if(detail){
+                double above=Math.Floor(layout.SpaceAbove-Placement.Gap);
+                double below=Math.Floor(layout.SpaceBelow-Placement.Gap);
+                if(desired>(up?above:below))up=above>below;
+                room=Math.Max(1,up?above:below);
+            }
+            double next=Math.Min(room,desired);
+            // Grow only the backing surface on the side that needs more pixels.
+            // The bar's absolute position is unchanged.
+            double side=next+Placement.Gap+Pad;
+            double bottom=stage.Height-barY-Bar;
+            if((up && side>barY) || (!up && side>bottom))
+                ResizeReadingStage(up?side:barY,up?bottom:side);
+            Canvas.SetTop(results,up?double.NaN:barY+Bar+Placement.Gap);
+            Canvas.SetBottom(results,up?stage.Height-barY+Placement.Gap:double.NaN);
+            results.MaxHeight=room;
+            listScroll.MaxHeight=Math.Max(1,room-16);
             listScroll.Content=content;
             listScroll.ScrollToTop();
             // Compare the destination, not the current animated height. Fast
@@ -837,11 +892,12 @@ namespace QuickDict {
             }
             if (!opening) return;
             results.IsHitTestVisible=true;
-            double initialY=hidden?(layout.Up?8:-8):listOffset.Y;
+            double initialY=hidden?(up?8:-8):listOffset.Y;
             UI.Animate(listOffset,TranslateTransform.YProperty,initialY,0,185);
             UI.Animate(results,OpacityProperty,hidden?0:results.Opacity,1,145);
         }
         void HideList() {
+            clipSuggestion=null;
             if (listTarget==0) return;
             listTarget=0;
             int epoch=++listEpoch;
@@ -877,10 +933,11 @@ namespace QuickDict {
             if(!expanded) return;
             // In the translation editor Esc returns to lookup; only the compact
             // lookup bar folds all the way back to the orb.
-            if (e.Key==Key.Escape) { if (live) ReturnToLookup(); else Fold(); }
+            if (e.Key==Key.Escape) { if(live && wordTip.IsVisible)HideTip(); else if (live) ReturnToLookup(); else Fold(); }
             else if(e.Key==Key.Tab && !live && !composing && modifiers==ModifierKeys.None) {
                 if(!e.IsRepeat) {
-                    if(choices.Count>0) Complete(1);
+                    if(input.Text.Length==0 && clipSuggestion!=null && listTarget>0)FillPreview(clipSuggestion,false);
+                    else if(choices.Count>0) Complete(1);
                     else if(input.Text.Length>0) pendingTabs++;
                 }
             } else if (e.Key==Key.Enter) {
@@ -902,10 +959,11 @@ namespace QuickDict {
         }
         void Status(string text) {
             messageTimer.Stop();
+            if(editorTitle!=null)editorTitle.Visibility=live && expanded && text!=""?Visibility.Hidden:Visibility.Visible;
             if(!expanded || text=="") {toast.Visibility=Visibility.Collapsed;return;}
             notice.Text=text;toast.Visibility=Visibility.Visible;
             // Keep translation notices between Back and the source actions.
-            double right=layout.Width-(live?ToolsWidth+14+(readInput.Visibility==Visibility.Visible?44:0):0);
+            double right=layout.Width-(live?ToolsWidth+58+44:0);
             toast.MaxWidth=live?Math.Max(1,right-55):layout.Width;
             toast.Measure(new Size(layout.Width,40));
             Canvas.SetTop(toast,live?PanelTop+12:barY+(layout.Up?-39:Bar+9));
@@ -914,6 +972,8 @@ namespace QuickDict {
             if (text!=Speaker.Busy) messageTimer.Start();
         }
         public void Cleanup() {
+            if(favoritePage!=null)favoritePage.Close();
+            sessionTimer.Stop();
             holdOcr.Stop();if(captureCancel!=null)captureCancel.Cancel();
             ++shortcutEpoch;DiscardOrbRead();
             pinWatch.Stop();

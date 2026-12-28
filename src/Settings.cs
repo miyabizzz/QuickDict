@@ -121,9 +121,29 @@ namespace QuickDict {
             SwitchPage(page);
         }
         void BuildLookup(StackPanel page) {
-            page.Children.Add(Label("快捷键"));
+            page.Children.Add(HelpHeading("快捷键","如何更换快捷键",ShortcutGuide));
             page.Children.Add(Card(ShortcutEditor(false)));
             AddLocationCard(page);
+            page.Children.Add(HelpHeading("展开查词栏时","历史与剪贴板",HistoryGuide));
+            var recent=new StackPanel();
+            recent.Children.Add(LookupOption("显示历史记录",()=>prefs.RememberWords,delegate{
+                prefs.RememberWords=!prefs.RememberWords;Save();
+            },"最多显示 5 个最近查过的单词。长按或右键可管理，关闭后停止记录。"));
+            recent.Children.Add(Divider());
+            recent.Children.Add(LookupOption("剪贴板建议",()=>prefs.ClipboardPreview,delegate{
+                prefs.ClipboardPreview=!prefs.ClipboardPreview;Save();
+            },"仅在展开空白查词栏时读取新文本，点按后填入。"));
+            page.Children.Add(Card(recent));
+            page.Children.Add(HelpHeading("查词栏单词详情","词条阅读指南",WordGuide));
+            var detail=new StackPanel();
+            detail.Children.Add(LookupOption("显示例句",()=>prefs.ShowExamples,delegate{
+                prefs.ShowExamples=!prefs.ShowExamples;Save();
+            },"显示双语例句，可点按喇叭朗读。"));
+            detail.Children.Add(Divider());
+            detail.Children.Add(LookupOption("显示近义词和反义词",()=>prefs.ShowRelated,delegate{
+                prefs.ShowRelated=!prefs.ShowRelated;Save();
+            },"点按关联词可继续查词。"));
+            page.Children.Add(Card(detail));
             page.Children.Add(Label("查词辅助"));
             var panel=new StackPanel();
             panel.Children.Add(LookupOption("拼写纠错",()=>prefs.Spelling,delegate {prefs.Spelling=!prefs.Spelling;Save();},
@@ -309,7 +329,7 @@ namespace QuickDict {
             general.Children.Add(pin);
             page.Children.Add(Label("运行与显示"));
             page.Children.Add(Card(general));
-            page.Children.Add(Label("系统"));
+            page.Children.Add(HelpHeading("系统","更新指南",UpdateGuide));
             page.Children.Add(CategoryRow("M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15",
                 "软件更新","检查新版本与管理自动更新",ShowUpdates,true));
             var components=CategoryRow("M3 7 L12 2 L21 7 V17 L12 22 L3 17 Z M3 7 L12 12 L21 7 M12 12 V22",
@@ -362,7 +382,7 @@ namespace QuickDict {
             scene.Children.Add(bar);
             return scene;
         }
-        static Border Segments(string[] names,int selected,Action<int> change,bool themes,int disabled=-1) {
+        internal static Border Segments(string[] names,int selected,Action<int> change,bool themes,int disabled=-1) {
             var grid=new Grid();
             var highlight=UI.Box(UI.TabFace,10);
             var move=new TranslateTransform();highlight.RenderTransform=move;
