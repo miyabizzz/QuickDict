@@ -12,6 +12,8 @@ namespace QuickDict {
             recent=new RecentWords(temp);
             favorites=new FavoriteWords(temp+".favorites");
             try{
+                Tests.Check(!prefs.RememberWords && prefs.ClipboardPreview,"history off, clipboard suggestions independent");
+                prefs.RememberWords=true;
                 Tests.Check(QuickDict.Release.Version=="1.9.0" && !ReleaseNumber.IsUpgrade("1.9.0",QuickDict.Release.Version),"current stable");
                 Tests.Check(ReleaseNumber.IsUpgrade("1.9.0-fix1",QuickDict.Release.Version) && !ReleaseNumber.IsUpgrade("1.8.1",QuickDict.Release.Version),"stable upgrade order");
                 foreach(var secret in new[]{"sk-abc","token = a value","验证码为 843636","a@b.com","https://a","abc123!","password: apple"})

@@ -11,6 +11,15 @@ namespace QuickDict {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern int GetMenuItemCount(IntPtr menu);
         public void CheckUpdates() {
+            string icon=App.ToastIcon(System.IO.Path.GetFullPath(".cache"));
+            var png=new System.Windows.Media.Imaging.PngBitmapDecoder(new Uri(icon),
+                System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var xml=App.ToastContent("消息 & <检查>",icon);
+            var image=xml.GetElementsByTagName("image")[0] as Windows.Data.Xml.Dom.XmlElement;
+            Tests.Check(png.Frames[0].PixelWidth>=44 && image.GetAttribute("placement")=="appLogoOverride" &&
+                new Uri(image.GetAttribute("src")).LocalPath==icon &&
+                xml.GetElementsByTagName("text")[1].InnerText=="消息 & <检查>","local toast logo and escaped message");
+            Tests.Check(App.ToastContent("通知",null).GetElementsByTagName("image").Length==0,"text fallback");
             // Stop before capture and never show a selection overlay in tests.
             Packs.Busy=true;
             try{

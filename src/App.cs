@@ -17,7 +17,7 @@ namespace QuickDict {
         public int LookupZoom=100;
         public double Zoom {get{return LookupZoom/100.0;}}
         public bool AlwaysOnTop=true;
-        public bool RememberWords=true,ClipboardPreview=true,ShowExamples=true,ShowRelated=true;
+        public bool RememberWords,ClipboardPreview=true,ShowExamples=true,ShowRelated=true;
         public bool Spelling=true,SelectionLookup=true;
         public const int MinDoubleMs=200,MaxDoubleMs=1000;
         public bool DoubleEnter=true;
@@ -63,7 +63,7 @@ namespace QuickDict {
                 AlwaysOnTop=Read(k,"AlwaysOnTop",1)!=0;
                 ShowExamples=Read(k,"ShowExamples",1)!=0;
                 ShowRelated=Read(k,"ShowRelated",1)!=0;
-                RememberWords=Read(k,"RememberWords",1)!=0;
+                RememberWords=Read(k,"RememberWords",0)!=0;
                 ClipboardPreview=Read(k,"ClipboardPreview",1)!=0;
                 Spelling=Read(k,"Spelling",1)!=0;
                 SelectionLookup=Read(k,"SelectionLookup",1)!=0;
@@ -264,9 +264,9 @@ namespace QuickDict {
             prefs.ShowOrb=!prefs.ShowOrb;
             floating.ApplyPreferences();
             if(settings!=null) settings.OrbChanged();
-            if(!prefs.Save()) tray.ShowBalloonTip(2500,"QuickDict","无法保存悬浮窗设置",Forms.ToolTipIcon.Warning);
+            if(!prefs.Save()) NotifyDesktop("无法保存悬浮窗设置",false);
             else if(!prefs.ShowOrb && !shortcut.Active)
-                tray.ShowBalloonTip(2500,"QuickDict","快捷键被占用，可在托盘菜单重新显示悬浮窗或修改快捷键。",Forms.ToolTipIcon.Warning);
+                NotifyDesktop("快捷键被占用，可在托盘菜单重新显示悬浮窗或修改快捷键。",false);
         }
         void OpenSettings() {
             UI.SyncTheme(prefs.Theme);

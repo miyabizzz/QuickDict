@@ -87,6 +87,23 @@ namespace QuickDict {
                 Tests.Check(favorites.Read().Count==2 && !favorites.Contains("look forward to"),"delayed removal");
                 window.Close();
                 Tests.Check(favorites.Read().Count==1 && favorites.Contains("forward"),"removal preserves word");
+                input.Text="small   robots";ShowTranslation(Translated("小型机器人",true));Tests.Pump(250);
+                Click(Tests.FindButton(output.Tools,"收藏 small robots"));
+                var reopened=new FavoriteWords(saved);
+                Tests.Check(reopened.Contains("SMALL robots") && reopened.Contains("forward") &&
+                    FavoriteWords.Valid("a 24-hour service") && !FavoriteWords.Valid("two\nlines"),"phrase normalization and storage");
+                ShowFavorites();Tests.Pump(200);
+                window=favoritePage;root=(FrameworkElement)window.Content;
+                window.filter.Text="小型机器人";Tests.Pump(100);
+                Tests.Check(HasAction(root,"small robots"),"non-dictionary phrase searchable by translation");
+                window.filter.Text="SMALL  robots";Tests.Pump(100);
+                Click(Tests.FindButton(root,"small robots"));Tests.Pump(380);
+                Tests.Check(HasAction(root,"取消收藏 small robots") && HasAction(root,"朗读 small robots"),
+                    "non-dictionary phrase detail");
+                window.Close();
+                input.Text="小型机器人";ShowTranslation(Translated("small robots",false));
+                Click(Tests.FindButton(output.Tools,"取消收藏 small robots"));
+                Tests.Check(!reopened.Read().Contains("small robots") && favorites.Contains("forward"),"reverse phrase removal");
                 Console.WriteLine("PHRASES PASS "+width);
             }finally{Cleanup();Close();if(File.Exists(saved))File.Delete(saved);}
         }

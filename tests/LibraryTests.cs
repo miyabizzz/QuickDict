@@ -68,6 +68,8 @@ namespace QuickDict {
             recent=new RecentWords(file+".history");
             favorites=new FavoriteWords(file+".favorites");
             try{
+                Tests.Check(!prefs.RememberWords,"history is opt-in");
+                prefs.RememberWords=true;
                 PrepareOrb();
                 var area=new Rect(0,0,1200,860);
                 center=new Point(55,theme==1?805:55);

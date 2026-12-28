@@ -11,15 +11,30 @@ namespace QuickDict {
     sealed class FavoriteWords {
         readonly string path;
         public FavoriteWords(string file){path=file;}
+        internal static string Normalize(string word){
+            return Regex.Replace((word??"").Trim(),@"[\p{Zs}\t]+"," ").Replace('’','\'');
+        }
         public static bool Valid(string word){
-            return !String.IsNullOrEmpty(word) && Regex.IsMatch(word,@"\A[A-Za-z]+(?:[-'’ ][A-Za-z]+)*\z");
+            if(String.IsNullOrWhiteSpace(word) || word.IndexOfAny(new[]{'\r','\n'})>=0)return false;
+            word=Normalize(word);
+            return IsWord(word) || (word.Contains(" ") && Regex.IsMatch(word,@"[A-Za-z]") &&
+                Regex.IsMatch(word,@"\A[A-Za-z0-9 '&+.,/()‐‑–—-]+\z"));
         }
         public static bool IsWord(string word){
             return !String.IsNullOrEmpty(word) && Regex.IsMatch(word,@"\A[A-Za-z]+(?:[-'’][A-Za-z]+)*\z");
         }
         HashSet<string> saved;
+        // Old rows contain only the headword. A translated phrase may also
+        // carry the explicitly saved Chinese meaning after a tab.
+        readonly Dictionary<string,string> meanings=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        internal Entry Fallback(string word){
+            string meaning;
+            if(!meanings.TryGetValue(word,out meaning))meaning="词库暂无释义";
+            return new Entry{Word=word,Summary=Entry.Brief(meaning),Meaning=meaning};
+        }
         readonly HashSet<string> pending=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public bool MarkRemoval(string word){
+            word=Normalize(word);
             if(pending.Remove(word))return true;
             pending.Add(word);
             return false;
@@ -32,18 +47,35 @@ namespace QuickDict {
             pending.Clear();
         }
         public bool Contains(string word){
+            word=Normalize(word);
             if(saved==null)saved=new HashSet<string>(Read(),StringComparer.OrdinalIgnoreCase);
             return saved.Contains(word) && !pending.Contains(word);
         }
         public List<string> Read(){
-            return File.Exists(path)?File.ReadLines(path).Where(Valid).Distinct(StringComparer.OrdinalIgnoreCase).ToList():new List<string>();
+            meanings.Clear();
+            var words=new List<string>();
+            if(!File.Exists(path))return words;
+            var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string line in File.ReadLines(path)){
+                int tab=line.IndexOf('\t');
+                var word=Normalize(tab<0?line:line.Substring(0,tab));
+                if(!Valid(word) || !seen.Add(word))continue;
+                words.Add(word);
+                if(tab>=0 && tab+1<line.Length)meanings[word]=line.Substring(tab+1);
+            }
+            return words;
         }
-        public bool Toggle(string word){
+        public bool Toggle(string word,string meaning=null){
             if(!Valid(word))return false;
+            word=Normalize(word);
             if(pending.Remove(word))return true;
             var words=Read();
             bool adding=words.RemoveAll(x=>String.Equals(x,word,StringComparison.OrdinalIgnoreCase))==0;
-            if(adding)words.Insert(0,word);
+            if(adding){
+                words.Insert(0,word);
+                if(word.Contains(" ") && !String.IsNullOrWhiteSpace(meaning))
+                    meanings[word]=Regex.Replace(meaning.Trim(),@"\s+"," ");
+            }
             Write(words);
             return adding;
         }
@@ -51,7 +83,7 @@ namespace QuickDict {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
-                File.WriteAllLines(tmp,words);
+                File.WriteAllLines(tmp,words.Select(w=>meanings.ContainsKey(w)?w+"\t"+meanings[w]:w));
                 if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
             }finally{if(File.Exists(tmp))File.Delete(tmp);}
             saved=new HashSet<string>(words,StringComparer.OrdinalIgnoreCase);
@@ -68,12 +100,15 @@ namespace QuickDict {
         }
         FavoriteWindow favoritePage;
         FavoriteWords SavedWords {get{return (orbWindow??this).favorites;}}
-        Button FavoriteButton(string word){
+        Button FavoriteButton(string word,string meaning=null){
             Button button=null;
             button=UI.ActionIcon(StarIcon,delegate{
                 try{
-                    bool added=SavedWords.Toggle(word);
+                    bool added=SavedWords.Toggle(word,meaning);
                     PaintStar(button,word,added);
+                    var page=output.Content as TranslationPage;
+                    if(page!=null && page.PhraseStar!=null && String.Equals(page.Phrase,word,StringComparison.OrdinalIgnoreCase))
+                        PaintStar(page.PhraseStar,page.Phrase,added);
                     var owner=orbWindow??this;
                     if(owner.favoritePage!=null)owner.favoritePage.Refresh();
                 }catch(IOException){Status("无法保存收藏夹");}
@@ -270,7 +305,7 @@ namespace QuickDict {
             try{
                 using(var dict=Dictionary()){
                     foreach(var word in store.Read())
-                        entries.Add(dict.Find(word,true).FirstOrDefault()??dict.Lookup(word,true,false).FirstOrDefault()??new Entry{Word=word,Summary="词库暂无释义",Meaning=""});
+                        entries.Add(dict.Find(word,true).FirstOrDefault()??dict.Lookup(word,true,false).FirstOrDefault()??store.Fallback(word));
                 }
                 RenderList();
                 if(current!=null)Open(current,true,replace:true,animate:false);
@@ -292,7 +327,7 @@ namespace QuickDict {
         }
         void RenderList(){
             list.Children.Clear();
-            string q=filter.Text.Trim();
+            string q=FavoriteWords.Normalize(filter.Text);
             var found=entries.Where(e=>e.Word.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0 ||
                 (e.Meaning??"").Contains(q) || (e.Summary??"").Contains(q));
             matches=(alphabetical?found.OrderBy(e=>e.Word,StringComparer.OrdinalIgnoreCase):found).ToList();
@@ -337,6 +372,7 @@ namespace QuickDict {
                 using(var dict=Dictionary())entry=dict.Lookup(word,true,false).FirstOrDefault();
             }catch(IOException){Status("无法读取词库");return;}
              catch(UnauthorizedAccessException){Status("无法读取词库");return;}
+            if(entry==null)entry=entries.FirstOrDefault(e=>String.Equals(e.Word,word,StringComparison.OrdinalIgnoreCase));
             if(entry==null){Status("词库暂无此词");return;}
             if(current==null){scroll.StopMotion();savedOffset=scroll.VerticalOffset;}
             else if(!back && !replace)trail.Push(current);

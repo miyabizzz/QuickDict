@@ -8,6 +8,8 @@ namespace QuickDict {
     sealed class TranslationPage:StackPanel {
         public Grid Tools;
         public Button Retry;
+        public Button PhraseStar;
+        public string Phrase;
         public TextBlock OnlineLabel,OfflineLabel;
         public string Translation;
     }
@@ -144,6 +146,16 @@ namespace QuickDict {
             if(!multiple){
                 parallel=false;
                 UI.Add(block.Tools,caption);
+                bool english=Sentence.Language(input.Text)=="en_zh";
+                string phrase=FavoriteWords.Normalize(english?input.Text:result);
+                if(phrase.Contains(" ") && FavoriteWords.Valid(phrase) && !String.IsNullOrWhiteSpace(result) &&
+                   input.Text.IndexOfAny(new[]{'\r','\n'})<0 && result.IndexOfAny(new[]{'\r','\n'})<0){
+                    block.Phrase=phrase;
+                    block.PhraseStar=FavoriteButton(phrase,english?result:input.Text);
+                    block.PhraseStar.HorizontalAlignment=HorizontalAlignment.Left;
+                    caption.Margin=new Thickness(44,0,0,0);
+                    UI.Add(block.Tools,block.PhraseStar);
+                }
                 return;
             }
             var toggle=SmallAction("双语对照",delegate{});
